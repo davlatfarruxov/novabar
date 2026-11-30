@@ -1,0 +1,16 @@
+{
+  "name": "Nova Light",
+  "dark": false,
+  "surface": "#f8f8fcde",
+  "surface_raised": "#0c0e1a0a",
+  "border": "#0c0e1a1c",
+  "highlight": "#ffffffcc",
+  "shadow": "#1a1c3040",
+  "text": "#14151f",
+  "text_muted": "#62657a",
+  "accent": "#5b46f0",
+  "accent_alt": "#0a9fc2",
+  "warning": "#c97a00",
+  "critical": "#d9314f",
+  "track": "#0c0e1a14"
+}

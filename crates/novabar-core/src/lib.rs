@@ -1,0 +1,24 @@
+//! NovaBar core: the contracts every other crate builds on.
+//!
+//! Nothing in this crate knows about Slint, Win32 or SQLite. Widgets produce a
+//! [`WidgetView`] (a plain data description of what to show) and the UI layer
+//! decides how to draw it. That keeps widgets independent, testable and
+//! loadable without touching the dock.
+
+pub mod format;
+pub mod host;
+pub mod metrics;
+pub mod registry;
+pub mod settings;
+pub mod theme;
+pub mod widget;
+
+pub use host::{HostUpdate, WidgetHost, WidgetInstanceSpec};
+pub use metrics::{BatteryInfo, History, MemoryInfo, Metric, NetworkRate, SystemSnapshot};
+pub use registry::{WidgetFactory, WidgetRegistry};
+pub use settings::{AppSettings, Backdrop, DockEdge, ThemeMode};
+pub use theme::{Rgba, Theme};
+pub use widget::{
+    ConfigError, Health, UpdateContext, UpdateTrigger, Widget, WidgetAction, WidgetCategory,
+    WidgetDescriptor, WidgetSize, WidgetView,
+};

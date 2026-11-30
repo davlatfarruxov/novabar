@@ -1,0 +1,15 @@
+[package]
+name = "novabar-storage"
+description = "SQLite persistence for NovaBar: migrations, settings, widget layout and metric history."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+novabar-core.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

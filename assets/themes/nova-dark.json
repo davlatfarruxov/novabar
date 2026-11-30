@@ -1,0 +1,16 @@
+{
+  "name": "Nova Dark",
+  "dark": true,
+  "surface": "#0e0f16d6",
+  "surface_raised": "#ffffff0f",
+  "border": "#ffffff1f",
+  "highlight": "#ffffff2e",
+  "shadow": "#00000073",
+  "text": "#f4f5fb",
+  "text_muted": "#9a9db3",
+  "accent": "#8b7bff",
+  "accent_alt": "#42d9f4",
+  "warning": "#ffb547",
+  "critical": "#ff5c7a",
+  "track": "#ffffff1a"
+}

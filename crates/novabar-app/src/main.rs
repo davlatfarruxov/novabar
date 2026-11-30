@@ -1,0 +1,96 @@
+//! NovaBar entry point.
+//!
+//! Startup order: logging -> single-instance guard -> storage -> settings ->
+//! widget registry -> UI -> background runtime -> native window styling ->
+//! shell integration -> event loop.
+
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod controller;
+mod geometry;
+mod logging;
+mod platform;
+mod runtime;
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use anyhow::Context;
+use novabar_core::{AppSettings, WidgetRegistry};
+use novabar_storage::Storage;
+use novabar_ui::slint::{self, ComponentHandle};
+use novabar_ui::DockWindow;
+
+use controller::Controller;
+
+fn data_dir() -> anyhow::Result<PathBuf> {
+    if let Some(dir) = std::env::var_os("NOVABAR_DATA_DIR") {
+        return Ok(PathBuf::from(dir));
+    }
+    directories::ProjectDirs::from("", "", "NovaBar")
+        .map(|p| p.data_local_dir().to_path_buf())
+        .context("could not determine a per-user data directory")
+}
+
+fn main() -> anyhow::Result<()> {
+    let dir = data_dir()?;
+    std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+    logging::init(&dir.join("logs"));
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), data_dir = %dir.display(), "starting NovaBar");
+
+    #[cfg(windows)]
+    let _instance = match platform::SingleInstance::acquire() {
+        Some(guard) => guard,
+        None => {
+            tracing::info!("NovaBar is already running; exiting");
+            return Ok(());
+        }
+    };
+
+    let storage = Storage::open(&dir.join("novabar.db")).context("opening database")?;
+    let settings = match storage.get_setting::<AppSettings>(AppSettings::STORAGE_KEY) {
+        Ok(Some(s)) => s.sanitized(),
+        Ok(None) => AppSettings::default(),
+        Err(e) => {
+            tracing::warn!(error = %e, "settings unreadable; using defaults");
+            AppSettings::default()
+        }
+    };
+
+    let mut registry = WidgetRegistry::new();
+    novabar_widgets::register_builtin(&mut registry)?;
+
+    let mut storage = storage;
+    let mut specs = storage.load_widgets()?;
+    if specs.is_empty() {
+        specs = novabar_widgets::default_layout();
+        storage.save_widgets(&specs)?;
+        tracing::info!(count = specs.len(), "created default widget layout");
+    }
+    let storage = Arc::new(Mutex::new(storage));
+
+    let ui = DockWindow::new().context("creating dock window")?;
+    let runtime = runtime::spawn(registry, specs, storage.clone(), ui.as_weak())?;
+    Controller::install(&ui, storage, settings, runtime);
+
+    ui.show().context("showing dock window")?;
+    Controller::attach_native();
+
+    if let Ok(ms) = std::env::var("NOVABAR_EXIT_AFTER_MS") {
+        // Used by automated smoke tests: run for a while, then exit cleanly.
+        if let Ok(ms) = ms.parse::<u64>() {
+            slint::Timer::single_shot(std::time::Duration::from_millis(ms), || {
+                let _ = slint::quit_event_loop();
+            });
+        }
+    }
+    if std::env::var_os("NOVABAR_START_EXPANDED").is_some() {
+        controller::with_controller(|c| c.toggle_expanded());
+    }
+
+    slint::run_event_loop_until_quit().context("event loop")?;
+    Controller::shutdown();
+    drop(ui);
+    tracing::info!("NovaBar exited cleanly");
+    Ok(())
+}

@@ -1,0 +1,44 @@
+// NovaBar design system tokens. Values are pushed from Rust (themes are JSON
+// files in assets/themes), so these defaults only matter for previews.
+
+export global Palette {
+    in property <bool> dark: true;
+    in property <color> surface: #0e0f16d6;
+    in property <color> surface-raised: #ffffff0f;
+    in property <color> border: #ffffff1f;
+    in property <color> highlight: #ffffff2e;
+    in property <color> shadow: #00000073;
+    in property <color> text: #f4f5fb;
+    in property <color> text-muted: #9a9db3;
+    in property <color> accent: #8b7bff;
+    in property <color> accent-alt: #42d9f4;
+    in property <color> warning: #ffb547;
+    in property <color> critical: #ff5c7a;
+    in property <color> track: #ffffff1a;
+
+    // Health codes shared with Rust (see novabar_ui::health_code).
+    public pure function health-color(h: int) -> color {
+        if (h == 1) { return root.warning; }
+        if (h == 2) { return root.critical; }
+        if (h >= 3) { return root.text-muted; }
+        return root.text;
+    }
+
+    public pure function bar-color(h: int) -> brush {
+        if (h == 1) { return root.warning; }
+        if (h == 2) { return root.critical; }
+        return @linear-gradient(90deg, root.accent 0%, root.accent-alt 100%);
+    }
+}
+
+export global Metrics {
+    // Space around the glass inside the OS window, reserved for the shadow.
+    out property <length> shadow-margin: 14px;
+    out property <length> compact-height: 40px;
+    out property <length> card-height: 128px;
+    out property <length> header-height: 22px;
+    out property <length> expanded-padding: 12px;
+    out property <length> card-spacing: 8px;
+    // Spring-like overshoot used for size changes.
+    out property <duration> spring-duration: 460ms;
+}

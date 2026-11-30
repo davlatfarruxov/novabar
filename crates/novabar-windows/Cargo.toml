@@ -1,0 +1,13 @@
+[package]
+name = "novabar-windows"
+description = "Win32 / DWM integration for NovaBar: window styling, monitors, DPI, fullscreen detection, tray, hotkeys, autostart."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true

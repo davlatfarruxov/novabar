@@ -1,0 +1,27 @@
+[package]
+name = "novabar-app"
+description = "NovaBar desktop dock: application entry point and composition root."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "novabar"
+path = "src/main.rs"
+
+[dependencies]
+novabar-core.workspace = true
+novabar-storage.workspace = true
+novabar-monitoring.workspace = true
+novabar-widgets.workspace = true
+novabar-windows.workspace = true
+novabar-ui.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+directories.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+raw-window-handle.workspace = true

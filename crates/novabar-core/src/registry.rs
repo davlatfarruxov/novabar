@@ -1,0 +1,178 @@
+//! Widget registry: the catalog of widget kinds that can be instantiated.
+//!
+//! Widget crates register factories here; the dock only ever talks to the
+//! registry, so adding a widget never requires touching the dock.
+
+use std::collections::BTreeMap;
+
+use crate::widget::{ConfigError, Widget, WidgetCategory, WidgetDescriptor};
+
+/// Creates a widget instance of one kind.
+#[derive(Clone, Copy)]
+pub struct WidgetFactory {
+    pub descriptor: &'static WidgetDescriptor,
+    pub create: fn() -> Box<dyn Widget>,
+}
+
+impl std::fmt::Debug for WidgetFactory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WidgetFactory").field("kind", &self.descriptor.kind).finish()
+    }
+}
+
+#[derive(Debug, thiserror::Error, PartialEq)]
+pub enum RegistryError {
+    #[error("widget kind `{0}` is already registered")]
+    Duplicate(String),
+    #[error("unknown widget kind `{0}`")]
+    UnknownKind(String),
+    #[error(transparent)]
+    Config(#[from] ConfigError),
+}
+
+#[derive(Debug, Default)]
+pub struct WidgetRegistry {
+    factories: BTreeMap<&'static str, WidgetFactory>,
+}
+
+impl WidgetRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn register(&mut self, factory: WidgetFactory) -> Result<(), RegistryError> {
+        let kind = factory.descriptor.kind;
+        if self.factories.contains_key(kind) {
+            return Err(RegistryError::Duplicate(kind.to_owned()));
+        }
+        self.factories.insert(kind, factory);
+        Ok(())
+    }
+
+    pub fn contains(&self, kind: &str) -> bool {
+        self.factories.contains_key(kind)
+    }
+
+    pub fn descriptor(&self, kind: &str) -> Option<&'static WidgetDescriptor> {
+        self.factories.get(kind).map(|f| f.descriptor)
+    }
+
+    /// Instantiate a widget and apply its persisted configuration.
+    ///
+    /// A `null` config means "use defaults".
+    pub fn create(
+        &self,
+        kind: &str,
+        config: &serde_json::Value,
+    ) -> Result<Box<dyn Widget>, RegistryError> {
+        let factory = self
+            .factories
+            .get(kind)
+            .ok_or_else(|| RegistryError::UnknownKind(kind.to_owned()))?;
+        let mut widget = (factory.create)();
+        if !config.is_null() {
+            widget.configure(config)?;
+        }
+        Ok(widget)
+    }
+
+    /// All descriptors, ordered by category then name.
+    pub fn catalog(&self) -> Vec<&'static WidgetDescriptor> {
+        let mut all: Vec<_> = self.factories.values().map(|f| f.descriptor).collect();
+        all.sort_by(|a, b| a.category.cmp(&b.category).then(a.name.cmp(b.name)));
+        all
+    }
+
+    pub fn by_category(&self, category: WidgetCategory) -> Vec<&'static WidgetDescriptor> {
+        self.catalog().into_iter().filter(|d| d.category == category).collect()
+    }
+
+    /// Case-insensitive search over name, kind and description.
+    pub fn search(&self, query: &str) -> Vec<&'static WidgetDescriptor> {
+        let q = query.trim().to_lowercase();
+        if q.is_empty() {
+            return self.catalog();
+        }
+        self.catalog()
+            .into_iter()
+            .filter(|d| {
+                d.name.to_lowercase().contains(&q)
+                    || d.kind.to_lowercase().contains(&q)
+                    || d.description.to_lowercase().contains(&q)
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::widget::*;
+
+    pub static DUMMY: WidgetDescriptor = WidgetDescriptor {
+        kind: "test.dummy",
+        name: "Dummy",
+        category: WidgetCategory::Productivity,
+        description: "A test widget",
+        default_size: WidgetSize::Small,
+        icon: "M0 0",
+    };
+
+    #[derive(Default)]
+    pub struct Dummy {
+        pub ticks: u32,
+        pub label: String,
+    }
+
+    impl Widget for Dummy {
+        fn descriptor(&self) -> &'static WidgetDescriptor {
+            &DUMMY
+        }
+        fn update_trigger(&self) -> UpdateTrigger {
+            UpdateTrigger::Interval(std::time::Duration::from_secs(1))
+        }
+        fn update(&mut self, _ctx: &UpdateContext<'_>) {
+            self.ticks += 1;
+        }
+        fn view(&self) -> WidgetView {
+            WidgetView { compact: self.label.clone(), ..Default::default() }
+        }
+        fn configure(&mut self, config: &serde_json::Value) -> Result<(), ConfigError> {
+            self.label = config
+                .get("label")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| ConfigError::Invalid("label must be a string".into()))?
+                .to_owned();
+            Ok(())
+        }
+        fn config(&self) -> serde_json::Value {
+            serde_json::json!({ "label": self.label })
+        }
+    }
+
+    pub fn factory() -> WidgetFactory {
+        WidgetFactory { descriptor: &DUMMY, create: || Box::new(Dummy::default()) }
+    }
+
+    #[test]
+    fn register_create_search() {
+        let mut r = WidgetRegistry::new();
+        r.register(factory()).unwrap();
+        assert_eq!(r.register(factory()), Err(RegistryError::Duplicate("test.dummy".into())));
+        assert!(r.contains("test.dummy"));
+        assert_eq!(r.search("DUM").len(), 1);
+        assert_eq!(r.search("nothing").len(), 0);
+        assert_eq!(r.by_category(WidgetCategory::System).len(), 0);
+
+        let w = r.create("test.dummy", &serde_json::json!({"label": "hi"})).unwrap();
+        assert_eq!(w.view().compact, "hi");
+        assert_eq!(w.id(), "test.dummy");
+        assert_eq!(w.name(), "Dummy");
+
+        assert!(matches!(r.create("nope", &serde_json::Value::Null), Err(RegistryError::UnknownKind(_))));
+        assert!(matches!(
+            r.create("test.dummy", &serde_json::json!({"label": 3})),
+            Err(RegistryError::Config(_))
+        ));
+    }
+}

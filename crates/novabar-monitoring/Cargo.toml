@@ -1,0 +1,19 @@
+[package]
+name = "novabar-monitoring"
+description = "Low-overhead system sampling for NovaBar (CPU, memory, network, power)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+novabar-core.workspace = true
+sysinfo.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "time", "macros"] }

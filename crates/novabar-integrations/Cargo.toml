@@ -1,0 +1,15 @@
+[package]
+name = "novabar-integrations"
+description = "Contracts and security helpers for NovaBar's external integrations (Phase 4)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+url.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

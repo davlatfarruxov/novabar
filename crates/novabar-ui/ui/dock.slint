@@ -1,0 +1,316 @@
+// NovaBar dock: a floating glass capsule with a compact (pill) state and an
+// expanded (cards) state. Window geometry is driven from Rust using the
+// out-properties below, so the OS window always hugs the glass.
+
+import { Palette, Metrics } from "theme.slint";
+export { Palette, Metrics }
+
+export struct WidgetData {
+    instance-id: string,
+    icon: string,          // SVG path data, 24x24 viewbox
+    compact: string,
+    title: string,
+    value: string,
+    detail: string,
+    progress: float,
+    has-progress: bool,
+    health: int,           // 0 normal, 1 warning, 2 critical, 3 unsupported, 4 pending
+    spark-line: string,    // SVG path, 100x32 viewbox, empty = none
+    spark-area: string,
+    card-width: length,
+}
+
+component Orb inherits Rectangle {
+    in property <length> size: 22px;
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: @radial-gradient(circle, Palette.accent-alt 0%, Palette.accent 75%);
+    Rectangle {
+        x: parent.width * 0.22;
+        y: parent.height * 0.16;
+        width: parent.width * 0.38;
+        height: parent.height * 0.3;
+        border-radius: self.height / 2;
+        background: #ffffff66;
+    }
+}
+
+component Icon inherits Path {
+    in property <color> tint: Palette.text-muted;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: tint;
+    stroke-width: 1.7px;
+    fill: transparent;
+}
+
+component Chip inherits HorizontalLayout {
+    in property <WidgetData> data;
+    spacing: 6px;
+    alignment: center;
+    Icon {
+        commands: data.icon;
+        width: 15px;
+        height: 15px;
+        y: (parent.height - self.height) / 2;
+        tint: data.health == 0 ? Palette.text-muted : Palette.health-color(data.health);
+    }
+    // Sticky width with hysteresis: grows immediately (snapped to a 14px grid)
+    // but only shrinks when the text is at least two grid steps narrower, so
+    // normal value jitter ("44 B/s" -> "158 B/s") never re-animates the capsule.
+    property <length> text-pref: label.preferred-width;
+    property <length> sticky: 28px;
+    changed text-pref => {
+        if (self.text-pref > self.sticky || self.text-pref < self.sticky - 28px) {
+            self.sticky = max(28px, ceil(self.text-pref / 14px) * 14px);
+        }
+    }
+    init => {
+        self.sticky = max(28px, ceil(label.preferred-width / 14px) * 14px);
+    }
+    label := Text {
+        text: data.compact;
+        color: Palette.health-color(data.health);
+        font-size: 13px;
+        font-weight: 600;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+        width: root.sticky;
+    }
+}
+
+component Card inherits Rectangle {
+    in property <WidgetData> data;
+    in property <bool> interactive;
+    callback activated();
+
+    width: data.card-width;
+    height: Metrics.card-height;
+    border-radius: 18px;
+    background: touch.has-hover && interactive ? Palette.surface-raised.mix(Palette.highlight, 0.6) : Palette.surface-raised;
+    border-width: 1px;
+    border-color: Palette.border;
+    animate background { duration: 160ms; }
+
+    touch := TouchArea {
+        enabled: interactive;
+        mouse-cursor: pointer;
+        clicked => { root.activated(); }
+    }
+
+    VerticalLayout {
+        padding: 12px;
+        padding-bottom: 10px;
+        spacing: 2px;
+        HorizontalLayout {
+            spacing: 6px;
+            Icon {
+                commands: data.icon;
+                width: 14px;
+                height: 14px;
+            }
+            Text {
+                text: data.title;
+                color: Palette.text-muted;
+                font-size: 11px;
+                font-weight: 600;
+                letter-spacing: 0.4px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        Text {
+            text: data.value;
+            color: Palette.health-color(data.health);
+            font-size: data.value.character-count > 9 ? 19px : 24px;
+            font-weight: 700;
+            overflow: elide;
+        }
+        Text {
+            text: data.detail;
+            color: Palette.text-muted;
+            font-size: 11px;
+            overflow: elide;
+        }
+        Rectangle {
+            // Sparkline (or empty spacer when the widget has no history).
+            vertical-stretch: 1;
+            min-height: 22px;
+            if data.spark-line != "": Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 100;
+                viewbox-height: 32;
+                commands: data.spark-area;
+                fill: @linear-gradient(180deg, Palette.accent.with-alpha(0.32) 0%, Palette.accent.with-alpha(0.0) 100%);
+                stroke: transparent;
+            }
+            if data.spark-line != "": Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 100;
+                viewbox-height: 32;
+                commands: data.spark-line;
+                stroke: data.health == 0 ? Palette.accent : Palette.health-color(data.health);
+                stroke-width: 1.6px;
+                fill: transparent;
+            }
+        }
+        if data.has-progress: Rectangle {
+            height: 4px;
+            border-radius: 2px;
+            background: Palette.track;
+            Rectangle {
+                x: 0;
+                width: parent.width * clamp(data.progress, 0, 1);
+                height: 100%;
+                border-radius: 2px;
+                background: Palette.bar-color(data.health);
+                // Only animate while visible: hidden cards must not cost frames.
+                animate width { duration: root.interactive ? 280ms : 0ms; easing: ease-out; }
+            }
+        }
+    }
+}
+
+export component DockWindow inherits Window {
+    title: "NovaBar";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: "Segoe UI Variable Text";
+
+    in property <[WidgetData]> widgets;
+    in property <bool> expanded;
+    in property <bool> edge-bottom;
+    // true when DWM provides the material (Acrylic/Mica): no custom shadow,
+    // glass fills the window and corners follow DWM.
+    in property <bool> system-backdrop;
+    in property <string> hint: "Ctrl+Alt+N";
+
+    out property <length> margin: system-backdrop ? 0px : Metrics.shadow-margin;
+    out property <length> compact-width: compact-row.preferred-width;
+    out property <length> compact-height: Metrics.compact-height;
+    out property <length> expanded-width: max(cards.preferred-width + 2 * Metrics.expanded-padding, compact-row.preferred-width);
+    out property <length> expanded-height: Metrics.header-height + Metrics.card-height + 2 * Metrics.expanded-padding + Metrics.card-spacing;
+    out property <bool> hovered: hover.has-hover;
+
+    callback toggle-expanded();
+    callback hover-changed(bool);
+    callback widget-activated(int);
+    callback menu-requested();
+    callback geometry-changed();
+
+    changed compact-width => { root.geometry-changed(); }
+    changed expanded-width => { root.geometry-changed(); }
+
+    glass := Rectangle {
+        width: root.expanded ? root.expanded-width : root.compact-width;
+        height: root.expanded ? root.expanded-height : root.compact-height;
+        x: (parent.width - self.width) / 2;
+        y: root.edge-bottom ? parent.height - self.height - root.margin : root.margin;
+        animate width, height { duration: Metrics.spring-duration; easing: cubic-bezier(0.2, 1.22, 0.32, 1); }
+
+        border-radius: root.system-backdrop ? 8px : (root.expanded ? 26px : self.height / 2);
+        animate border-radius { duration: 300ms; easing: ease-out; }
+        background: root.system-backdrop ? Palette.surface.with-alpha(0.35) : Palette.surface;
+        border-width: 1px;
+        border-color: Palette.border;
+        drop-shadow-blur: root.system-backdrop ? 0px : 18px;
+        drop-shadow-offset-y: 5px;
+        drop-shadow-color: Palette.shadow;
+        clip: true;
+
+        // Specular sheen along the top edge.
+        Rectangle {
+            width: 100%;
+            height: min(parent.height, 36px);
+            y: 0;
+            border-radius: parent.border-radius;
+            background: @linear-gradient(180deg, Palette.highlight 0%, Palette.highlight.with-alpha(0) 100%);
+            opacity: Palette.dark ? 0.55 : 0.9;
+        }
+
+        hover := TouchArea {
+            mouse-cursor: pointer;
+            changed has-hover => { root.hover-changed(self.has-hover); }
+            clicked => { root.toggle-expanded(); }
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                    root.menu-requested();
+                }
+            }
+        }
+
+        compact-row := HorizontalLayout {
+            x: (parent.width - self.preferred-width) / 2;
+            y: root.edge-bottom ? parent.height - root.compact-height : 0;
+            width: self.preferred-width;
+            height: root.compact-height;
+            padding-left: 9px;
+            padding-right: 16px;
+            spacing: 14px;
+            alignment: center;
+            opacity: 1;
+
+            Orb { size: 22px; y: (parent.height - self.height) / 2; }
+            for w in root.widgets: Chip { data: w; }
+        }
+
+        expanded-col := VerticalLayout {
+            x: (parent.width - root.expanded-width) / 2;
+            y: root.edge-bottom ? parent.height - root.expanded-height : 0;
+            width: root.expanded-width;
+            height: root.expanded-height;
+            padding: Metrics.expanded-padding;
+            spacing: Metrics.card-spacing;
+            opacity: 0;
+            visible: self.opacity > 0.01;
+
+            HorizontalLayout {
+                height: Metrics.header-height;
+                spacing: 8px;
+                Orb { size: 18px; y: (parent.height - self.height) / 2; }
+                Text {
+                    text: "NovaBar";
+                    color: Palette.text;
+                    font-size: 12px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Text {
+                    text: root.hint;
+                    color: Palette.text-muted;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+            cards := HorizontalLayout {
+                spacing: Metrics.card-spacing;
+                alignment: center;
+                for w[i] in root.widgets: Card {
+                    data: w;
+                    interactive: root.expanded;
+                    activated => { root.widget-activated(i); }
+                }
+            }
+        }
+
+        states [
+            open when root.expanded: {
+                compact-row.opacity: 0;
+                expanded-col.opacity: 1;
+                in {
+                    animate compact-row.opacity { duration: 120ms; }
+                    animate expanded-col.opacity { delay: 130ms; duration: 240ms; easing: ease-out; }
+                }
+                out {
+                    animate expanded-col.opacity { duration: 110ms; }
+                    animate compact-row.opacity { delay: 170ms; duration: 220ms; easing: ease-out; }
+                }
+            }
+        ]
+    }
+}
