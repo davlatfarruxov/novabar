@@ -74,3 +74,25 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "exit code $($p.ExitCode)" }
           Get-Content "$env:RUNNER_TEMP\nb\logs\novabar.log"
           if (-not (Select-String -Quiet "NovaBar exited cleanly" "$env:RUNNER_TEMP\nb\logs\novabar.log")) { throw "no clean exit" }
+      - name: Idle performance on real Windows (software renderer, compact dock)
+        shell: pwsh
+        run: |
+          $env:NOVABAR_DATA_DIR = "$env:RUNNER_TEMP\nb-perf"
+          $env:NOVABAR_EXIT_AFTER_MS = "50000"
+          $env:SLINT_BACKEND = "winit-software"
+          $p = Start-Process ./target/release/novabar.exe -PassThru
+          Start-Sleep -Seconds 12          # start-up and first samples
+          $p.Refresh(); $cpu0 = $p.TotalProcessorTime.TotalMilliseconds; $t0 = Get-Date
+          Start-Sleep -Seconds 30
+          $p.Refresh(); $cpu1 = $p.TotalProcessorTime.TotalMilliseconds; $t1 = Get-Date
+          $cpuPct = [math]::Round(100 * ($cpu1 - $cpu0) / ($t1 - $t0).TotalMilliseconds, 2)
+          $wsMB = [math]::Round($p.WorkingSet64 / 1MB, 1)
+          $privMB = [math]::Round($p.PrivateMemorySize64 / 1MB, 1)
+          $threads = $p.Threads.Count
+          $exeMB = [math]::Round((Get-Item ./target/release/novabar.exe).Length / 1MB, 1)
+          $p.WaitForExit()
+          $table = "| Idle CPU (one core) | Working set | Private bytes | Threads | novabar.exe |`n|---|---|---|---|---|`n| $cpuPct % | $wsMB MB | $privMB MB | $threads | $exeMB MB |"
+          Write-Output $table
+          Add-Content $env:GITHUB_STEP_SUMMARY "### NovaBar idle on Windows (CI VM)`n$table"
+          if ($cpuPct -gt 3) { throw "idle CPU $cpuPct % is too high" }
+          if ($wsMB -gt 250) { throw "working set $wsMB MB is too high" }
