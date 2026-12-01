@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 novabar-core.workspace = true
 sysinfo.workspace = true
+libloading.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
@@ -16,4 +17,3 @@ tracing.workspace = true
 windows.workspace = true
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["rt", "time", "macros"] }

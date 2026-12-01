@@ -136,6 +136,9 @@ impl Controller {
         ui.on_text_edited(|row, text| {
             with_controller(move |c| c.widget_action(row, WidgetAction::SetText(text.to_string())))
         });
+        ui.on_control_clicked(|row, id| {
+            with_controller(move |c| c.widget_action(row, WidgetAction::Named(id.to_string())))
+        });
         ui.on_editing_changed(|editing| with_controller(move |c| c.set_editing(editing)));
         ui.on_drag_started(|row| with_controller(move |c| c.drag_started(row)));
         ui.on_drag_moved(|row, left| with_controller(move |c| c.drag_moved(row, left)));

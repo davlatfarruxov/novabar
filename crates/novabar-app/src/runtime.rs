@@ -16,7 +16,7 @@ use novabar_core::{
 };
 use novabar_storage::Storage;
 use novabar_ui::{slint, DockWindow};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::mpsc;
 
 use crate::controller;
 
@@ -157,6 +157,7 @@ fn run_job(storage: &Mutex<Storage>, job: PersistJob) {
 }
 
 struct Runtime {
+    monitor: novabar_monitoring::Monitor,
     registry: Arc<WidgetRegistry>,
     host: WidgetHost,
     snapshot: Arc<SystemSnapshot>,
@@ -245,6 +246,10 @@ impl Runtime {
                 if let Some((id, state)) = result.state {
                     self.queue_state(id, state);
                 }
+                if let Some(cmd) = result.command {
+                    tracing::debug!(?cmd, "system command from widget");
+                    self.monitor.command(cmd);
+                }
             }
             Command::Add(kind) => match self.host.add(&self.registry, &kind, &ctx, Instant::now()) {
                 Ok(id) => {
@@ -326,13 +331,20 @@ async fn run(
     ui: slint::Weak<DockWindow>,
     mut rx: mpsc::UnboundedReceiver<Command>,
 ) {
-    let (snap_tx, mut snap_rx) = watch::channel(Arc::new(SystemSnapshot::default()));
-    tokio::spawn(novabar_monitoring::run(novabar_monitoring::DEFAULT_INTERVAL, snap_tx));
+    let monitor = match novabar_monitoring::Monitor::spawn(novabar_monitoring::DEFAULT_INTERVAL) {
+        Ok(m) => m,
+        Err(e) => {
+            tracing::error!(error = %e, "could not start system monitor");
+            return;
+        }
+    };
+    let mut snap_rx = monitor.subscribe();
     let (persist_tx, persist_rx) = mpsc::unbounded_channel();
     let persister = tokio::spawn(persistence_task(storage.clone(), persist_rx));
 
     let snapshot = snap_rx.borrow().clone();
     let mut rt = Runtime {
+        monitor,
         registry,
         host: WidgetHost::new(),
         snapshot,

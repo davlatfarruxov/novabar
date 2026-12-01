@@ -1,31 +1,57 @@
 //! System monitoring.
 //!
-//! A single [`Sampler`] refreshes only the subsystems NovaBar shows (CPU usage,
-//! memory, network counters, power status) instead of a full `sysinfo`
-//! refresh, and [`run`] publishes snapshots on a Tokio `watch` channel so any
-//! number of consumers read the latest value without extra sampling.
+//! A dedicated sampler thread owns every OS handle (sysinfo state, PDH query,
+//! COM audio endpoint, WinRT media session) and publishes a [`SystemSnapshot`]
+//! on a Tokio `watch` channel, so any number of consumers read the latest
+//! value without extra sampling. Widgets never touch the OS: they return a
+//! [`SystemCommand`], which [`Monitor::command`] executes on that thread.
+//!
+//! Only the subsystems NovaBar shows are refreshed, each at its own cadence
+//! (CPU/memory/network/GPU/media every tick, temperatures every 4th, disk
+//! space every 20th).
 
+mod gpu;
+mod media_name;
+mod platform;
 mod power;
+mod sensors;
+#[cfg(windows)]
+mod win;
 
+pub use gpu::{adapter_memory, aggregate_engines, luid_key};
+pub use media_name::app_display_name;
+pub use sensors::pick_cpu_temp;
+
+use std::sync::mpsc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use novabar_core::{MemoryInfo, Metric, NetworkRate, SystemSnapshot};
-use sysinfo::{CpuRefreshKind, MemoryRefreshKind, Networks, RefreshKind, System};
+use novabar_core::{
+    DiskInfo, IoRate, MemoryInfo, Metric, NetworkRate, SystemCommand, SystemSnapshot,
+};
+use sysinfo::{Components, CpuRefreshKind, Disks, MemoryRefreshKind, Networks, RefreshKind, System};
 use tokio::sync::watch;
 
 /// Default sampling period. CPU usage needs at least
 /// `sysinfo::MINIMUM_CPU_UPDATE_INTERVAL` between refreshes.
 pub const DEFAULT_INTERVAL: Duration = Duration::from_millis(1500);
+/// After a media/volume command, re-sample quickly so the UI reflects it.
+const COMMAND_FEEDBACK_DELAY: Duration = Duration::from_millis(150);
+const TEMPS_EVERY: u64 = 4;
+const DISK_SPACE_EVERY: u64 = 20;
 
 pub struct Sampler {
-    /// `None` when the platform refused to provide CPU/memory information.
     system: Option<System>,
-    /// `None` when network counters are unavailable.
     networks: Option<Networks>,
+    components: Option<Components>,
+    disks: Option<Disks>,
+    platform: platform::Platform,
     last_sample: Option<Instant>,
     sequence: u64,
     cpu_brand: String,
+    /// Slow-cadence values carried between ticks.
+    cpu_temp: Metric<f32>,
+    disk: Metric<DiskInfo>,
 }
 
 impl Default for Sampler {
@@ -35,6 +61,7 @@ impl Default for Sampler {
 }
 
 impl Sampler {
+    /// Create on the thread that will call [`Sampler::sample`] (Windows COM).
     pub fn new() -> Self {
         let system = System::new_with_specifics(
             RefreshKind::nothing()
@@ -43,23 +70,34 @@ impl Sampler {
         )
         .map_err(|e| tracing::warn!(error = %e, "CPU/memory information unavailable"))
         .ok();
-        let networks = Networks::new_with_refreshed_list()
-            .map_err(|e| tracing::warn!(error = %e, "network counters unavailable"))
-            .ok();
         let cpu_brand = system
             .as_ref()
             .and_then(|s| s.cpus().first())
             .map(|c| c.brand().trim().to_owned())
             .unwrap_or_default();
-        Self { system, networks, last_sample: None, sequence: 0, cpu_brand }
+        Self {
+            system,
+            networks: Networks::new_with_refreshed_list()
+                .map_err(|e| tracing::warn!(error = %e, "network counters unavailable"))
+                .ok(),
+            components: Components::new_with_refreshed_list().ok(),
+            disks: Disks::new_with_refreshed_list().ok(),
+            platform: platform::Platform::new(),
+            last_sample: None,
+            sequence: 0,
+            cpu_brand,
+            cpu_temp: Metric::Pending,
+            disk: Metric::Pending,
+        }
     }
 
-    /// Take one sample. The first call reports CPU and network as `Pending`
-    /// because both are deltas between two refreshes.
+    /// Take one sample. The first call reports delta-based metrics (CPU,
+    /// network, disk I/O) as `Pending`.
     pub fn sample(&mut self) -> SystemSnapshot {
         let now = Instant::now();
         let elapsed = self.last_sample.map(|t| now.duration_since(t));
         self.last_sample = Some(now);
+        let tick = self.sequence;
         self.sequence += 1;
 
         let (cpu_percent, cpu_cores, memory) = match self.system.as_mut() {
@@ -81,9 +119,9 @@ impl Sampler {
             None => (Metric::Unsupported, 0, Metric::Unsupported),
         };
 
-        let network = match (self.networks.as_mut(), elapsed) {
-            (None, _) => Metric::Unsupported,
-            (Some(nets), elapsed) => {
+        let network = match self.networks.as_mut() {
+            None => Metric::Unsupported,
+            Some(nets) => {
                 nets.refresh(true);
                 match elapsed {
                     None => Metric::Pending,
@@ -100,18 +138,75 @@ impl Sampler {
             }
         };
 
+        let disk_io = match self.disks.as_mut() {
+            None => Metric::Unsupported,
+            Some(disks) => {
+                disks.refresh(true);
+                if tick % DISK_SPACE_EVERY == 0 {
+                    self.disk = match sensors::system_disk(disks) {
+                        Some((mount, used, total)) => {
+                            Metric::Value(DiskInfo { mount, used_bytes: used, total_bytes: total })
+                        }
+                        None => Metric::Unsupported,
+                    };
+                }
+                match elapsed {
+                    None => Metric::Pending,
+                    Some(dt) => {
+                        let (r, w) = disks.iter().fold((0u64, 0u64), |(r, w), d| {
+                            let u = d.usage();
+                            (r.saturating_add(u.read_bytes), w.saturating_add(u.written_bytes))
+                        });
+                        Metric::Value(IoRate { read_bytes_per_sec: per_second(r, dt), write_bytes_per_sec: per_second(w, dt) })
+                    }
+                }
+            }
+        };
+        if self.disks.is_none() {
+            self.disk = Metric::Unsupported;
+        }
+
+        if tick % TEMPS_EVERY == 0 {
+            self.cpu_temp = match self.components.as_mut() {
+                Some(c) => {
+                    c.refresh(false);
+                    sensors::cpu_temperature(c).map_or(Metric::Unsupported, Metric::Value)
+                }
+                None => Metric::Unsupported,
+            };
+        }
+
+        let gpu = self.platform.gpu();
         SystemSnapshot {
             sequence: self.sequence,
             cpu_percent,
             cpu_cores,
             cpu_brand: self.cpu_brand.clone(),
+            cpu_temp_c: self.cpu_temp,
             memory,
             network,
-            // No GPU backend yet (planned: PDH "GPU Engine" counters / NVML / ADLX).
-            // Report it honestly as unsupported rather than 0%.
-            gpu_percent: Metric::Unsupported,
+            gpu_percent: gpu.usage,
+            gpu_name: gpu.name,
+            gpu_memory: gpu.memory,
+            gpu_temp_c: gpu.temp_c,
+            disk: self.disk.clone(),
+            disk_io,
             battery: power::battery(),
+            media: self.platform.media(),
+            volume: self.platform.volume(),
         }
+    }
+
+    /// Re-read only media and volume (cheap), for quick command feedback.
+    fn refresh_controls(&mut self, snap: &mut SystemSnapshot) {
+        snap.media = self.platform.media();
+        snap.volume = self.platform.volume();
+        self.sequence += 1;
+        snap.sequence = self.sequence;
+    }
+
+    pub fn execute(&mut self, cmd: SystemCommand) -> Result<(), String> {
+        self.platform.execute(cmd)
     }
 }
 
@@ -125,31 +220,85 @@ pub fn per_second(bytes: u64, dt: Duration) -> f64 {
     }
 }
 
-/// Run the sampler forever, publishing on `tx`. Stops when every receiver is
-/// dropped. Sampling runs on a blocking thread so a slow WMI/driver call can
-/// never stall the async runtime.
-pub async fn run(interval: Duration, tx: watch::Sender<Arc<SystemSnapshot>>) {
-    let interval = interval.max(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
-    let mut sampler = Some(Sampler::new());
-    let mut ticker = tokio::time::interval(interval);
-    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+enum Msg {
+    Command(SystemCommand),
+    Stop,
+}
+
+/// Handle to the sampler thread. Dropping it stops and joins the thread.
+pub struct Monitor {
+    snapshots: watch::Receiver<Arc<SystemSnapshot>>,
+    tx: mpsc::Sender<Msg>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Monitor {
+    pub fn spawn(interval: Duration) -> std::io::Result<Self> {
+        let interval = interval.max(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
+        let (snap_tx, snapshots) = watch::channel(Arc::new(SystemSnapshot::default()));
+        let (tx, rx) = mpsc::channel();
+        let thread = std::thread::Builder::new()
+            .name("novabar-sampler".into())
+            .spawn(move || sampler_thread(interval, snap_tx, rx))?;
+        Ok(Self { snapshots, tx, thread: Some(thread) })
+    }
+
+    pub fn subscribe(&self) -> watch::Receiver<Arc<SystemSnapshot>> {
+        self.snapshots.clone()
+    }
+
+    /// Execute a system command on the sampler thread (non-blocking).
+    pub fn command(&self, cmd: SystemCommand) {
+        let _ = self.tx.send(Msg::Command(cmd));
+    }
+}
+
+impl Drop for Monitor {
+    fn drop(&mut self) {
+        let _ = self.tx.send(Msg::Stop);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+fn sampler_thread(
+    interval: Duration,
+    tx: watch::Sender<Arc<SystemSnapshot>>,
+    rx: mpsc::Receiver<Msg>,
+) {
+    let mut sampler = Sampler::new();
+    let mut last = sampler.sample();
+    if tx.send(Arc::new(last.clone())).is_err() {
+        return;
+    }
+    let mut next_full = Instant::now() + interval;
+    let mut next_feedback: Option<Instant> = None;
     loop {
-        ticker.tick().await;
-        let mut s = sampler.take().expect("sampler present");
-        let joined = tokio::task::spawn_blocking(move || {
-            let snap = s.sample();
-            (s, snap)
-        })
-        .await;
-        let (s, snap) = match joined {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!(error = %e, "sampler task panicked; restarting sampler");
-                (Sampler::new(), SystemSnapshot::default())
+        let deadline = next_feedback.map_or(next_full, |f| f.min(next_full));
+        match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(Msg::Command(cmd)) => {
+                if let Err(e) = sampler.execute(cmd) {
+                    tracing::info!(?cmd, error = %e, "system command not executed");
+                }
+                next_feedback = Some(Instant::now() + COMMAND_FEEDBACK_DELAY);
+                continue;
             }
-        };
-        sampler = Some(s);
-        if tx.send(Arc::new(snap)).is_err() {
+            Ok(Msg::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => return,
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+        }
+        let now = Instant::now();
+        if now >= next_full {
+            last = sampler.sample();
+            next_full = now + interval;
+            next_feedback = None;
+        } else if next_feedback.is_some_and(|f| now >= f) {
+            sampler.refresh_controls(&mut last);
+            next_feedback = None;
+        } else {
+            continue;
+        }
+        if tx.send(Arc::new(last.clone())).is_err() {
             tracing::debug!("all snapshot receivers dropped; stopping sampler");
             return;
         }
@@ -172,8 +321,8 @@ mod tests {
         let first = s.sample();
         assert_eq!(first.cpu_percent, Metric::Pending);
         assert_eq!(first.network, Metric::Pending);
+        assert_eq!(first.disk_io, Metric::Pending);
         assert!(first.memory.value().is_some(), "memory is available on any test host");
-        assert_eq!(first.gpu_percent, Metric::Unsupported);
         std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
         let second = s.sample();
         assert_eq!(second.sequence, 2);
@@ -181,17 +330,34 @@ mod tests {
         assert!((0.0..=100.0).contains(&cpu));
         assert!(second.network.value().is_some());
         assert!(second.cpu_cores > 0);
+        // Whatever this host supports, nothing is fabricated: values are
+        // either real or explicitly Pending/Unsupported, never NaN.
+        if let Metric::Value(t) = second.cpu_temp_c {
+            assert!(t.is_finite());
+        }
+        if let Metric::Value(d) = &first.disk {
+            assert!(d.total_bytes > 0 && d.used_bytes <= d.total_bytes);
+        }
     }
 
-    #[tokio::test(flavor = "current_thread")]
-    async fn run_publishes_and_stops_when_receivers_drop() {
-        let (tx, mut rx) = watch::channel(Arc::new(SystemSnapshot::default()));
-        let handle = tokio::spawn(run(Duration::from_millis(250), tx));
-        rx.changed().await.unwrap();
-        assert_eq!(rx.borrow().sequence, 1);
-        rx.changed().await.unwrap();
-        assert_eq!(rx.borrow().sequence, 2);
-        drop(rx);
-        tokio::time::timeout(Duration::from_secs(5), handle).await.unwrap().unwrap();
+    #[test]
+    fn monitor_publishes_executes_and_stops() {
+        let m = Monitor::spawn(Duration::from_millis(250)).unwrap();
+        let mut rx = m.subscribe();
+        let rt = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        rt.block_on(async {
+            rx.changed().await.unwrap();
+            let a = rx.borrow_and_update().sequence;
+            rx.changed().await.unwrap();
+            assert!(rx.borrow().sequence > a);
+        });
+        // Commands on an unsupported platform are rejected, not fatal.
+        m.command(SystemCommand::ToggleMute);
+        rt.block_on(async {
+            tokio::time::timeout(Duration::from_secs(5), rx.changed()).await.unwrap().unwrap();
+        });
+        let start = Instant::now();
+        drop(m);
+        assert!(start.elapsed() < Duration::from_secs(3), "drop joins promptly");
     }
 }

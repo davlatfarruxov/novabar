@@ -156,6 +156,14 @@ pub(crate) mod tests {
         fn config_schema(&self) -> Vec<ConfigField> {
             vec![ConfigField { key: "label", label: "Label", kind: ConfigFieldKind::Choice(&[("one", "One")]) }]
         }
+        fn on_action(&mut self, action: &WidgetAction) -> ActionOutcome {
+            match action {
+                WidgetAction::Named(n) if n == "mute" => {
+                    ActionOutcome::command(crate::metrics::SystemCommand::ToggleMute)
+                }
+                _ => ActionOutcome::NONE,
+            }
+        }
     }
 
     pub fn factory() -> WidgetFactory {

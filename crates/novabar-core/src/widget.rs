@@ -137,6 +137,32 @@ pub enum WidgetBody {
     List(ListView),
     /// Free-form editable text.
     Text(TextView),
+    /// Headline/subline with a row of buttons (media transport, volume...).
+    Controls(ControlsView),
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ControlsView {
+    pub headline: String,
+    pub subline: String,
+    /// Small text under the buttons, e.g. the source app.
+    pub caption: String,
+    pub buttons: Vec<ControlButton>,
+    /// Optional 0..=1 level bar (e.g. volume).
+    pub level: Option<f32>,
+}
+
+/// A button; clicking sends `WidgetAction::Named(id)`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ControlButton {
+    pub id: String,
+    /// SVG path data, 24x24 viewbox.
+    pub icon: String,
+    /// Accessible label / tooltip.
+    pub label: String,
+    pub enabled: bool,
+    /// Emphasised (larger, filled) button such as play/pause.
+    pub primary: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -194,8 +220,8 @@ pub enum WidgetAction {
     SetText(String),
 }
 
-/// What an action changed, so the host knows what to persist.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// What an action changed, so the host knows what to persist or execute.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ActionOutcome {
     /// The view may have changed.
     pub view: bool,
@@ -203,13 +229,19 @@ pub struct ActionOutcome {
     pub config: bool,
     /// User data changed (persist `state()`).
     pub state: bool,
+    /// A system change to execute (widgets never do I/O themselves).
+    pub command: Option<crate::metrics::SystemCommand>,
 }
 
 impl ActionOutcome {
-    pub const NONE: Self = Self { view: false, config: false, state: false };
-    pub const VIEW: Self = Self { view: true, config: false, state: false };
-    pub const CONFIG: Self = Self { view: true, config: true, state: false };
-    pub const STATE: Self = Self { view: true, config: false, state: true };
+    pub const NONE: Self = Self { view: false, config: false, state: false, command: None };
+    pub const VIEW: Self = Self { view: true, config: false, state: false, command: None };
+    pub const CONFIG: Self = Self { view: true, config: true, state: false, command: None };
+    pub const STATE: Self = Self { view: true, config: false, state: true, command: None };
+
+    pub const fn command(c: crate::metrics::SystemCommand) -> Self {
+        Self { view: false, config: false, state: false, command: Some(c) }
+    }
 }
 
 /// One user-editable configuration option, rendered generically by the gallery.

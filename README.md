@@ -11,7 +11,7 @@ cards.
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design (framework
 choice, threading, widget contract, window management).
 
-## Status: Phase 2 complete
+## Status: Phase 3 complete
 
 ### Implemented
 
@@ -45,6 +45,16 @@ choice, threading, widget contract, window management).
 | Docks wider than the screen scroll horizontally (wheel / arrows) | `dock.slint` | compiled; not exercised (test layout fit on screen) |
 | Migration 0002 `widget_state` (cascade-deleted with its widget; layout saves no longer delete-and-reinsert) | `migrations/`, `novabar-storage` | unit tests |
 | Dock accepts keyboard focus only while a text field is being edited | `dock_window.rs` (`set_keyboard_focusable`) | compiled only |
+| **Phase 3** | | |
+| Dedicated sampler thread owning all OS handles; widgets request changes via `SystemCommand` | `novabar-monitoring/src/lib.rs` | unit tests (spawn, publish, command, prompt join) |
+| GPU usage (PDH `GPU Engine`, Task Manager aggregation), adapter name + VRAM (DXGI) | `win/gpu.rs`, `gpu.rs` | aggregation unit-tested; Win32 compiled only |
+| GPU temperature: NVIDIA via NVML (loaded from `System32` by absolute path); Linux amdgpu sysfs | `gpu.rs` | sysfs parser tested on fixtures; NVML compiled only |
+| CPU temperature (sysinfo sensors, package-sensor selection) | `sensors.rs` | selection unit-tested; no sensors in the test VM (shows n/a) |
+| Disk: system-volume free space + live read/write activity | `sensors.rs`, `disk.rs` | **live on Linux** (screenshot) |
+| Battery: Windows `GetSystemPowerStatus`, Linux power-supply sysfs | `power.rs`, `battery.rs` | both decoders unit-tested; no battery in the test VM (shows n/a) |
+| Now Playing: Windows media session (GSMTC) title/artist/app, prev/play-pause/next | `win/media.rs`, `media.rs` | widget logic unit-tested; layout checked with design fixture; WinRT compiled only |
+| Volume: default-device master volume, mute, step (Core Audio) | `win/audio.rs`, `volume.rs` | widget logic unit-tested; layout checked with design fixture; COM compiled only |
+| New widgets: GPU, CPU temp, GPU temp, Disk, Battery, Now Playing, Volume (14 total) | `novabar-widgets` | unit tests; all render in the live dock |
 
 **"Compiled only"** means the Win32 code type-checks and links against the
 real Windows API (MinGW cross-build) but has not been executed: the
@@ -56,10 +66,9 @@ relying on those rows.
 * **Phase 2 follow-ups:** Pomodoro, Stopwatch, Countdown, Daily Goals
   (Productivity widgets not in the Phase 2 scope); calendar events need an
   account integration (Phase 4); dynamic (out-of-process/WASM) plugins.
-* **Phase 3:** GPU usage/temperature (PDH GPU Engine counters / vendor
-  libraries; reported as *Unsupported* today, never 0 %), CPU temperature,
-  battery widget (sampling is done, no widget yet), Windows Media Session
-  (GSMTC) media controls.
+* **Phase 3 follow-ups:** Wi-Fi and brightness widgets; album art; GPU
+  temperature for AMD/Intel on Windows (needs vendor SDKs: ADLX / IGCL); Linux
+  media (MPRIS over D-Bus) and volume (PipeWire/PulseAudio).
 * **Phase 4:** AI usage (only providers with official usage APIs), GitHub,
   Spotify, weather, credentials in Windows Credential Manager.
 * **Phase 5:** installer (MSIX/WiX), auto-update, embedded `.ico` resource,
@@ -116,6 +125,10 @@ Environment variables:
 | `SLINT_BACKEND=winit-software` | CPU renderer: much lower memory (see below); transparency on Windows not yet verified |
 | `NOVABAR_EXIT_AFTER_MS`, `NOVABAR_START_EXPANDED`, `NOVABAR_OPEN_GALLERY` | used by automated tests |
 
+`cargo run -p novabar-ui --example fixture` renders a **design fixture**: the
+real widgets fed a synthetic snapshot, for checking card layouts on machines
+without a GPU, sensors or media session. It is not part of the app.
+
 ## Measured performance
 
 Release build, Linux/Xvfb, 4 vCPU, 30 s idle in compact state (values update
@@ -123,12 +136,12 @@ every 1.5 s):
 
 | Renderer | Idle CPU (one core) | RSS | Threads |
 |---|---|---|---|
-| FemtoVG / OpenGL (CPU-emulated Mesa llvmpipe here) | 0.60 % | 135 MB | 14 |
-| Slint software renderer | 0.20 % | 21 MB | 5 |
+| FemtoVG / OpenGL (CPU-emulated Mesa llvmpipe here) | 0.67 % | 134 MB | 14 |
+| Slint software renderer | 0.23 % | 22 MB | 5 |
 
 Most of the OpenGL RSS is the emulated GL driver. On a real GPU it will differ,
-so re-measure on Windows hardware. Windows release binary: 14.9 MB.
-(Measured after Phase 2 with the default layout including To-do; unchanged from Phase 1.)
+so re-measure on Windows hardware. Windows release binary: 15.2 MB.
+(Measured after Phase 3, which added disk and sensor sampling to every tick.)
 
 ## License
 

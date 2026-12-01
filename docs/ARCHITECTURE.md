@@ -35,7 +35,7 @@ novabar-app ──► novabar-ui ──► novabar-core
 |---|---|
 | `novabar-core` | `Widget` trait, `WidgetRegistry`, `WidgetHost` scheduler, `Metric<T>` model, settings, themes. No UI, OS or DB code. |
 | `novabar-widgets` | Built-in widgets. Each module exports a `FACTORY`; `register_builtin` is the only entry point. |
-| `novabar-monitoring` | `Sampler` (targeted `sysinfo` refreshes + `GetSystemPowerStatus`) and an async `run` loop publishing on a `watch` channel. |
+| `novabar-monitoring` | `Monitor`: a sampler thread owning sysinfo state and OS handles (PDH, DXGI, NVML, Core Audio, WinRT media), publishing snapshots on a `watch` channel and executing `SystemCommand`s. |
 | `novabar-storage` | SQLite (bundled), embedded ordered migrations tracked with `PRAGMA user_version`. |
 | `novabar-windows` | Dock window styling, DWM materials, monitors/DPI, fullscreen detection, tray, hotkeys, autostart, single instance. |
 | `novabar-ui` | `.slint` design system and dock component; converts `WidgetView` → Slint model rows. |
@@ -47,8 +47,9 @@ novabar-app ──► novabar-ui ──► novabar-core
 | Thread | Owns |
 |---|---|
 | UI (main) | Slint event loop, `Controller` (expanded/pinned/visible state, placement, theme). |
-| `novabar-runtime` | Single-threaded Tokio runtime: sampler task, `WidgetHost`, metric-history recorder. Pushes only *changed rows* to the UI via `slint::invoke_from_event_loop`. |
-| Tokio blocking pool | The actual `sysinfo` refresh, SQLite writes. |
+| `novabar-runtime` | Single-threaded Tokio runtime: `WidgetHost`, persistence queue, metric-history recorder. Pushes only *changed rows* to the UI via `slint::invoke_from_event_loop`. |
+| `novabar-sampler` | Owns every OS handle (COM MTA on Windows). Samples every 1.5 s (temps every 4th tick, disk space every 20th), executes media/volume commands and re-samples 150 ms later for snappy feedback. |
+| Tokio blocking pool | SQLite writes. |
 | `novabar-shell` (Windows) | Hidden top-level window: tray icon, `RegisterHotKey`, 1 s fullscreen poll, `WM_DISPLAYCHANGE`, `WM_SETTINGCHANGE` (light/dark). Events hop to the UI thread. |
 
 ## 4. Widget system
@@ -85,6 +86,10 @@ pub trait Widget: Send {
   to draw each body, so a new widget, including a future plugin, never needs
   UI code. Actions (`Navigate`, `AddItem`, `ToggleItem`, `RemoveItem`,
   `SetText`) flow back the same generic way.
+* **Widgets never do I/O.** An action that should change the system (play/pause,
+  volume) returns `ActionOutcome::command(SystemCommand::…)`; the runtime hands
+  it to the sampler thread, which owns the OS handles. Widgets stay pure and
+  unit-testable.
 * **Config vs state.** Config holds user *settings* (validated, edited through
   the gallery from `config_schema`). State holds user *data* (note text,
   tasks), lives in its own table, is repaired rather than trusted on load,
@@ -154,12 +159,29 @@ Layout saves upsert rows and delete only the ones that were removed. Opened with
 WAL; every migration runs in its own transaction. A database written by a newer
 version is refused rather than corrupted.
 
-## 8. Security posture
+## 8. Monitoring sources
+
+| Metric | Windows | Linux |
+|---|---|---|
+| CPU, RAM, network | sysinfo | sysinfo |
+| GPU usage | PDH `\GPU Engine(*)\Utilization Percentage`: sum per (adapter, engine type), max over engine types | amdgpu `gpu_busy_percent`, else NVML |
+| GPU name / VRAM | DXGI adapter with the most dedicated memory + PDH `GPU Adapter Memory` | amdgpu `mem_info_vram_*` |
+| GPU temperature | NVML (NVIDIA only) | amdgpu hwmon, else NVML |
+| CPU temperature | sysinfo components (WMI; often needs admin, so frequently n/a) | hwmon via sysinfo |
+| Disk | sysinfo (system drive) | sysinfo (`/`) |
+| Battery | `GetSystemPowerStatus` | `/sys/class/power_supply` |
+| Media, volume | WinRT GSMTC, Core Audio | not implemented (n/a) |
+
+Every source reports `Unsupported` when unavailable, so nothing is invented.
+
+## 9. Security posture
 
 * No admin rights: per-user data dir, `HKCU\…\Run` for autostart.
 * No telemetry and no network access in the current build. Logs stay local.
 * Secrets will go to Windows Credential Manager (Phase 4); the schema only has
   a `credential_ref` column, never a secret column.
+* Vendor libraries (NVML) are loaded from their absolute system path, never
+  through the DLL search path, to avoid DLL planting.
 * `novabar_integrations::validate_endpoint` enforces HTTPS, rejects
   `user:pass@` URLs, and permits plain HTTP only for explicit loopback
   developer tooling.

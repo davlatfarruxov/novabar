@@ -3,9 +3,9 @@
 // out-properties below, so the OS window always hugs the glass.
 
 import { Palette, Metrics } from "theme.slint";
-import { WidgetData, CalDayData, ListItemData, Orb, Icon, IconButton, Glyphs, Chip, Card } from "components.slint";
+import { WidgetData, CalDayData, ListItemData, ControlButtonData, Orb, Icon, IconButton, Glyphs, Chip, Card } from "components.slint";
 import { GalleryWindow, CatalogItem, InstanceData, ConfigFieldData, CategoryData } from "gallery.slint";
-export { Palette, Metrics, WidgetData, CalDayData, ListItemData, GalleryWindow, CatalogItem, InstanceData, ConfigFieldData, CategoryData }
+export { Palette, Metrics, WidgetData, CalDayData, ListItemData, ControlButtonData, GalleryWindow, CatalogItem, InstanceData, ConfigFieldData, CategoryData }
 
 export component DockWindow inherits Window {
     title: "NovaBar";
@@ -48,6 +48,7 @@ export component DockWindow inherits Window {
     callback item-removed(int, int);
     callback text-edited(int, string);
     callback editing-changed(bool);
+    callback control-clicked(int, string);
     callback drag-started(int);
     callback drag-moved(int, length);
     callback drag-ended(int);
@@ -209,6 +210,7 @@ export component DockWindow inherits Window {
                                 item-removed(id) => { root.item-removed(i, id); }
                                 text-edited(t) => { root.text-edited(i, t); }
                                 editing-changed(e) => { root.editing-changed(e); }
+                                control-clicked(id) => { root.control-clicked(i, id); }
                                 drag-started => {
                                     root.drag-row = i;
                                     root.drag-left = self.x;

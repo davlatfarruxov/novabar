@@ -14,12 +14,15 @@ pub mod theme;
 pub mod widget;
 
 pub use host::{HostUpdate, WidgetHost, WidgetInstanceSpec};
-pub use metrics::{BatteryInfo, History, MemoryInfo, Metric, NetworkRate, SystemSnapshot};
+pub use metrics::{
+    BatteryInfo, DiskInfo, History, IoRate, MediaInfo, MemoryInfo, Metric, NetworkRate,
+    PlaybackState, SystemCommand, SystemSnapshot, VolumeInfo,
+};
 pub use registry::{WidgetFactory, WidgetRegistry};
 pub use settings::{AppSettings, Backdrop, DockEdge, ThemeMode};
 pub use theme::{Rgba, Theme};
 pub use widget::{
-    ActionOutcome, CalendarDay, CalendarView, ConfigError, ConfigField, ConfigFieldKind, Health,
+    ActionOutcome, CalendarDay, CalendarView, ControlButton, ControlsView, ConfigError, ConfigField, ConfigFieldKind, Health,
     ListItem, ListView, TextView, UpdateContext, UpdateTrigger, Widget, WidgetAction, WidgetBody,
     WidgetCategory, WidgetDescriptor, WidgetSize, WidgetView,
 };

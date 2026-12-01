@@ -9,6 +9,14 @@ export struct CalDayData {
     today: bool,
 }
 
+export struct ControlButtonData {
+    id: string,
+    icon: string,
+    label: string,
+    enabled: bool,
+    primary: bool,
+}
+
 export struct ListItemData {
     id: int,
     text: string,
@@ -28,7 +36,7 @@ export struct WidgetData {
     spark-line: string,    // SVG path, 100x32 viewbox, empty = none
     spark-area: string,
     card-width: length,
-    body: int,             // 0 metric, 1 calendar, 2 list, 3 text
+    body: int,             // 0 metric, 1 calendar, 2 list, 3 text, 4 controls
     cal-title: string,
     cal-weekdays: [string],
     cal-days: [CalDayData],
@@ -36,6 +44,12 @@ export struct WidgetData {
     placeholder: string,
     can-add: bool,
     text: string,
+    headline: string,
+    subline: string,
+    caption: string,
+    buttons: [ControlButtonData],
+    level: float,
+    has-level: bool,
 }
 
 export component Orb inherits Rectangle {
@@ -467,6 +481,87 @@ component TextBody inherits VerticalLayout {
     }
 }
 
+component ControlButton inherits Rectangle {
+    in property <ControlButtonData> data;
+    in property <bool> interactive;
+    callback clicked();
+    property <length> size: data.primary ? 40px : 32px;
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    opacity: data.enabled ? 1 : 0.35;
+    background: data.primary
+        ? @linear-gradient(135deg, Palette.accent 0%, Palette.accent-alt 100%)
+        : (ta.has-hover && data.enabled && interactive ? Palette.surface-raised.mix(Palette.highlight, 0.6) : Palette.track);
+    accessible-role: button;
+    accessible-label: data.label;
+    ta := TouchArea {
+        enabled: root.interactive && root.data.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        commands: root.data.icon;
+        width: root.size * 0.55;
+        height: root.size * 0.55;
+        tint: root.data.primary ? #ffffff : (ta.has-hover ? Palette.text : Palette.text-muted);
+        stroke-width: 1.9px;
+    }
+}
+
+component ControlsBody inherits VerticalLayout {
+    in property <WidgetData> data;
+    in property <bool> interactive;
+    callback control-clicked(string);
+    spacing: 2px;
+    CardHeader { data: data; }
+    Rectangle { height: 2px; }
+    Text {
+        text: data.headline;
+        color: data.health >= 3 ? Palette.text-muted : Palette.text;
+        font-size: 15px;
+        font-weight: 700;
+        overflow: elide;
+    }
+    Text {
+        text: data.subline;
+        color: Palette.text-muted;
+        font-size: 11px;
+        overflow: elide;
+    }
+    Rectangle { vertical-stretch: 1; }
+    if data.buttons.length > 0: HorizontalLayout {
+        alignment: center;
+        spacing: 10px;
+        height: 40px;
+        for b in data.buttons: ControlButton {
+            data: b;
+            interactive: root.interactive;
+            y: (parent.height - self.height) / 2;
+            clicked => { root.control-clicked(b.id); }
+        }
+    }
+    if data.has-level: Rectangle {
+        height: 4px;
+        border-radius: 2px;
+        background: Palette.track;
+        Rectangle {
+            x: 0;
+            width: parent.width * clamp(data.level, 0, 1);
+            height: 100%;
+            border-radius: 2px;
+            background: Palette.bar-color(0);
+        }
+    }
+    if data.caption != "": Text {
+        text: data.caption;
+        color: Palette.text-muted;
+        font-size: 10px;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+}
+
 export component Card inherits Rectangle {
     in property <WidgetData> data;
     in property <bool> interactive;
@@ -478,6 +573,7 @@ export component Card inherits Rectangle {
     callback item-removed(int);
     callback text-edited(string);
     callback editing-changed(bool);
+    callback control-clicked(string);
     // Drag-to-reorder: `left` is the card's would-be x in its parent's coordinates.
     callback drag-started();
     callback drag-moved(length);
@@ -556,6 +652,13 @@ export component Card inherits Rectangle {
             item-toggled(id) => { root.item-toggled(id); }
             item-removed(id) => { root.item-removed(id); }
             editing-changed(e) => { root.editing-changed(e); }
+        }
+        if data.body == 4: ControlsBody {
+            width: 100%;
+            height: 100%;
+            data: root.data;
+            interactive: root.interactive;
+            control-clicked(id) => { root.control-clicked(id); }
         }
         if data.body == 3: TextBody {
             width: 100%;

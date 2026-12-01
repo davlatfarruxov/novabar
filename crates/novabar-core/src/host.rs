@@ -65,6 +65,7 @@ pub struct ActionResult {
     pub config_changed: bool,
     /// `(instance_id, state)` to persist.
     pub state: Option<(String, serde_json::Value)>,
+    pub command: Option<crate::metrics::SystemCommand>,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -397,6 +398,7 @@ impl WidgetHost {
             } else {
                 None
             },
+            command: outcome.command,
         }
     }
 }
@@ -545,6 +547,15 @@ mod tests {
         assert_eq!(host.len(), 2);
         assert_eq!(host.instances().len(), 3);
         assert_eq!(host.instances()[0].size, WidgetSize::Large);
+    }
+
+    #[test]
+    fn action_passes_system_commands_through() {
+        let (_, mut host) = setup(&[spec("a", "one")]);
+        let r = host.action(0, &WidgetAction::Named("mute".into()));
+        assert_eq!(r.command, Some(crate::metrics::SystemCommand::ToggleMute));
+        assert_eq!(r.view, None);
+        assert_eq!(host.action(5, &WidgetAction::Named("mute".into())), ActionResult::default(), "bad row");
     }
 
     #[test]

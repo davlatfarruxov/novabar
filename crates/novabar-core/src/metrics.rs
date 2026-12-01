@@ -18,6 +18,14 @@ pub enum Metric<T> {
 }
 
 impl<T> Metric<T> {
+    pub fn as_ref(&self) -> Metric<&T> {
+        match self {
+            Metric::Pending => Metric::Pending,
+            Metric::Unsupported => Metric::Unsupported,
+            Metric::Value(v) => Metric::Value(v),
+        }
+    }
+
     pub fn value(&self) -> Option<&T> {
         match self {
             Metric::Value(v) => Some(v),
@@ -70,6 +78,61 @@ pub struct BatteryInfo {
     pub charging: bool,
 }
 
+/// Disk space of the system volume.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DiskInfo {
+    pub mount: String,
+    pub used_bytes: u64,
+    pub total_bytes: u64,
+}
+
+impl DiskInfo {
+    pub fn fraction(&self) -> f32 {
+        if self.total_bytes == 0 {
+            0.0
+        } else {
+            (self.used_bytes as f64 / self.total_bytes as f64).clamp(0.0, 1.0) as f32
+        }
+    }
+}
+
+/// Disk throughput summed over all physical disks.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct IoRate {
+    pub read_bytes_per_sec: f64,
+    pub write_bytes_per_sec: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PlaybackState {
+    Playing,
+    Paused,
+    Stopped,
+    #[default]
+    Other,
+}
+
+/// The OS's current media session (Windows: GlobalSystemMediaTransportControls).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MediaInfo {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    /// App that owns the session, e.g. "Spotify".
+    pub source: String,
+    pub state: PlaybackState,
+    pub can_play_pause: bool,
+    pub can_next: bool,
+    pub can_previous: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct VolumeInfo {
+    /// 0..=1 scalar, as shown by the Windows volume flyout.
+    pub level: f32,
+    pub muted: bool,
+}
+
 /// One coherent sample of the machine's state.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SystemSnapshot {
@@ -79,11 +142,34 @@ pub struct SystemSnapshot {
     pub cpu_percent: Metric<f32>,
     pub cpu_cores: usize,
     pub cpu_brand: String,
+    /// Hottest CPU package/core sensor in °C.
+    pub cpu_temp_c: Metric<f32>,
     pub memory: Metric<MemoryInfo>,
     pub network: Metric<NetworkRate>,
-    /// GPU utilisation in percent; `Unsupported` until a GPU backend is wired.
+    /// Busiest GPU engine in percent (Task Manager semantics).
     pub gpu_percent: Metric<f32>,
+    pub gpu_name: Option<String>,
+    /// Dedicated video memory in use / installed.
+    pub gpu_memory: Metric<MemoryInfo>,
+    pub gpu_temp_c: Metric<f32>,
+    pub disk: Metric<DiskInfo>,
+    pub disk_io: Metric<IoRate>,
     pub battery: Metric<BatteryInfo>,
+    /// `Value(None)` = media is supported but nothing is playing.
+    pub media: Metric<Option<MediaInfo>>,
+    pub volume: Metric<VolumeInfo>,
+}
+
+/// A request from a widget to change the system (executed by the
+/// monitoring service, which owns the OS handles).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SystemCommand {
+    MediaPlayPause,
+    MediaNext,
+    MediaPrevious,
+    /// Change the master volume by this delta (clamped to 0..=1).
+    VolumeStep(f32),
+    ToggleMute,
 }
 
 /// Fixed-capacity history of normalised (0..=1) values for sparklines.

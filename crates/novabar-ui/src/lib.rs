@@ -118,6 +118,26 @@ fn apply_view(d: &mut WidgetData, v: &WidgetView) {
             d.text = t.text.as_str().into();
             d.placeholder = t.placeholder.as_str().into();
         }
+        WidgetBody::Controls(c) => {
+            d.body = 4;
+            d.headline = c.headline.as_str().into();
+            d.subline = c.subline.as_str().into();
+            d.caption = c.caption.as_str().into();
+            d.buttons = model(
+                c.buttons
+                    .iter()
+                    .map(|b| ControlButtonData {
+                        id: b.id.as_str().into(),
+                        icon: b.icon.as_str().into(),
+                        label: b.label.as_str().into(),
+                        enabled: b.enabled,
+                        primary: b.primary,
+                    })
+                    .collect(),
+            );
+            d.level = c.level.unwrap_or(0.0);
+            d.has_level = c.level.is_some();
+        }
     }
 }
 

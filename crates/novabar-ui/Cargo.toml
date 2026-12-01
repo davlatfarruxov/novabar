@@ -11,5 +11,10 @@ build = "build.rs"
 novabar-core.workspace = true
 slint.workspace = true
 
+[dev-dependencies]
+novabar-widgets.workspace = true
+chrono.workspace = true
+serde_json.workspace = true
+
 [build-dependencies]
 slint-build.workspace = true

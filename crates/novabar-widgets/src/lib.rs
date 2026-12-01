@@ -4,13 +4,19 @@
 //! learns about them through [`register_builtin`], so adding a widget never
 //! touches the dock itself.
 
+pub mod battery;
 pub mod calendar;
 pub mod clock;
 pub mod cpu;
+pub mod disk;
+pub mod gpu;
+pub mod media;
 pub mod memory;
 pub mod network;
 pub mod notes;
+pub mod temperature;
 pub mod todo;
+pub mod volume;
 
 use novabar_core::{registry::RegistryError, WidgetInstanceSpec, WidgetRegistry, WidgetSize};
 
@@ -23,6 +29,13 @@ pub fn register_builtin(registry: &mut WidgetRegistry) -> Result<(), RegistryErr
     registry.register(calendar::FACTORY)?;
     registry.register(notes::FACTORY)?;
     registry.register(todo::FACTORY)?;
+    registry.register(gpu::FACTORY)?;
+    registry.register(temperature::CPU_FACTORY)?;
+    registry.register(temperature::GPU_FACTORY)?;
+    registry.register(disk::FACTORY)?;
+    registry.register(battery::FACTORY)?;
+    registry.register(media::FACTORY)?;
+    registry.register(volume::FACTORY)?;
     Ok(())
 }
 
@@ -46,6 +59,30 @@ pub fn default_layout() -> Vec<WidgetInstanceSpec> {
         state: None,
     })
     .collect()
+}
+
+/// Standard card for a metric that has not been sampled yet.
+pub(crate) fn pending_view(title: &str) -> novabar_core::WidgetView {
+    novabar_core::WidgetView {
+        compact: "–".into(),
+        title: title.into(),
+        value: "–".into(),
+        detail: "Measuring…".into(),
+        health: novabar_core::Health::Pending,
+        ..Default::default()
+    }
+}
+
+/// Standard card for a metric this machine/OS does not expose. Never a fake 0.
+pub(crate) fn unsupported_view(title: &str, why: &str) -> novabar_core::WidgetView {
+    novabar_core::WidgetView {
+        compact: "n/a".into(),
+        title: title.into(),
+        value: "n/a".into(),
+        detail: why.into(),
+        health: novabar_core::Health::Unsupported,
+        ..Default::default()
+    }
 }
 
 /// Map a usage percentage to a health level.
@@ -107,7 +144,7 @@ mod tests {
         for spec in default_layout() {
             assert!(r.create(&spec.kind, &spec.config).is_ok(), "{}", spec.kind);
         }
-        assert_eq!(r.catalog().len(), 7);
+        assert_eq!(r.catalog().len(), 14);
     }
 
     #[test]
