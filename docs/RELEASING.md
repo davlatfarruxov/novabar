@@ -69,3 +69,24 @@ the app, then relaunches the installed version.
 3. Install the MSI on a clean Windows 10 and Windows 11 machine: no UAC prompt,
    tray icon, hotkeys, Credential Manager entries, uninstall.
 4. Sign and verify `latest.json`; publish.
+
+## Testing the Windows build under Wine
+
+The cross-compiled test binaries and the app run under Wine 9 on Linux.
+That catches crashes and API misuse in Win32 code without a Windows machine;
+it does not replace the CI job on real Windows.
+
+```bash
+cargo test --no-run --target x86_64-pc-windows-gnu -p novabar-windows -p novabar-monitoring -p novabar-core -p novabar-storage
+# Run each test .exe printed above. Use a minimal environment: some
+# container environment variables crash Wine 9's loader ("free(): invalid pointer").
+env -i HOME=$HOME PATH=/usr/bin:/bin WINEPREFIX=$HOME/.wine-nb WINEDEBUG=-all \
+  wine target/x86_64-pc-windows-gnu/debug/deps/windows_integration-*.exe
+```
+
+Known Wine gaps: `sysinfo`'s CPU sampler calls `PdhEnumObjectsW`, which Wine
+does not implement. The sampler tests that use it, and the full app, abort
+there. For a GUI run, locally disable `with_usage()`/`refresh_cpu_usage()` in
+`novabar-monitoring` (do not commit that). Wine also has no DWM
+backdrops, GPU engine counters, media session or WMI brightness, so those
+report "Unsupported". That is the intended degradation.

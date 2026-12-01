@@ -148,7 +148,8 @@ fn main() -> anyhow::Result<()> {
     Controller::install(&ui, storage, settings, runtime, registry, updates_configured, dir.clone());
 
     ui.show().context("showing dock window")?;
-    Controller::attach_native();
+    // Runs once the event loop has started and the OS window exists.
+    slint::Timer::single_shot(std::time::Duration::ZERO, Controller::attach_native);
 
     if let Ok(ms) = std::env::var("NOVABAR_EXIT_AFTER_MS") {
         // Used by automated smoke tests: run for a while, then exit cleanly.

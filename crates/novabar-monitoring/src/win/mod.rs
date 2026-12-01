@@ -107,3 +107,30 @@ impl Platform {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every backend must initialise and answer without panicking, whatever
+    /// the hardware (CI VMs and Wine have no GPU counters, panel or media).
+    #[test]
+    fn backends_initialise_and_answer() {
+        let mut p = Platform::new();
+        let gpu = p.gpu();
+        let volume = p.volume();
+        let media = p.media();
+        let brightness = p.brightness();
+        eprintln!("gpu name={:?} usage={:?} mem={:?}", gpu.name, gpu.usage, gpu.memory);
+        eprintln!("volume={volume:?}");
+        eprintln!("media={media:?}");
+        eprintln!("brightness={brightness:?}");
+        // Commands against missing devices fail with a message, never a panic.
+        let r = p.execute(SystemCommand::BrightnessStep(5));
+        eprintln!("brightness step: {r:?}");
+        if !matches!(brightness, Metric::Value(_)) {
+            assert!(r.is_err(), "no adjustable display means the step must report an error");
+        }
+        drop(p); // COM objects released before CoUninitialize
+    }
+}

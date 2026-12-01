@@ -705,7 +705,7 @@ export component GalleryWindow inherits Window {
     min-width: 760px;
     min-height: 480px;
     background: Palette.dark ? #12131b : #f2f2f7;
-    default-font-family: "Segoe UI Variable Text";
+    default-font-family: Palette.font-family;
 
     in property <[CategoryData]> categories;
     in-out property <int> selected-category: -1;

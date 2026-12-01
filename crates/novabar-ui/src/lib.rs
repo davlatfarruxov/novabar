@@ -368,6 +368,7 @@ fn color(c: Rgba) -> Color {
 }
 
 fn apply_palette(p: &Palette<'_>, theme: &Theme) {
+    p.set_font_family(ui_font_family().into());
     p.set_dark(theme.dark);
     p.set_surface(color(theme.surface));
     p.set_surface_raised(color(theme.surface_raised));
@@ -381,6 +382,29 @@ fn apply_palette(p: &Palette<'_>, theme: &Theme) {
     p.set_warning(color(theme.warning));
     p.set_critical(color(theme.critical));
     p.set_track(color(theme.track));
+}
+
+/// The UI font: the Windows system font when its file is installed, otherwise
+/// the bundled Inter (a missing family would leave the software renderer
+/// without any font at all).
+pub fn ui_font_family() -> &'static str {
+    static FAMILY: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+    FAMILY.get_or_init(|| {
+        #[cfg(windows)]
+        {
+            let fonts = std::env::var_os("WINDIR")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| "C:\\Windows".into())
+                .join("Fonts");
+            if fonts.join("SegUIVar.ttf").exists() {
+                return "Segoe UI Variable Text";
+            }
+            if fonts.join("segoeui.ttf").exists() {
+                return "Segoe UI";
+            }
+        }
+        "Inter"
+    })
 }
 
 pub fn apply_theme(ui: &DockWindow, theme: &Theme) {

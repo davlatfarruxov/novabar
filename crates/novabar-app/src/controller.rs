@@ -169,13 +169,27 @@ impl Controller {
         ui.on_drag_ended(|row| with_controller(move |c| c.drag_ended(row)));
     }
 
-    /// Called once the window exists (after `show()`), when the HWND is available.
+    /// Style the native window once it exists. Slint's winit backend creates
+    /// the OS window only after the event loop starts, so this runs from the
+    /// loop and retries briefly until a handle is available.
     pub fn attach_native() {
-        with_controller(|c| {
+        Self::try_attach(0);
+    }
+
+    fn try_attach(attempt: u32) {
+        const RETRIES: u32 = 40;
+        const STEP: Duration = Duration::from_millis(25);
+        with_controller(move |c| {
             let Some(ui) = c.ui.upgrade() else { return };
             c.native = NativeWindow::attach(&ui);
+            if c.native.is_none() && attempt < RETRIES {
+                Timer::single_shot(STEP, move || Self::try_attach(attempt + 1));
+                return;
+            }
             if c.native.is_none() {
                 tracing::error!("could not attach native window; dock styling unavailable");
+            } else if attempt > 0 {
+                tracing::debug!(attempt, "native window attached");
             }
             c.apply_theme();
             c.relayout();

@@ -21,7 +21,7 @@ choice, threading, widget contract, window management).
 | Feature | Where | Verification |
 |---|---|---|
 | Cargo workspace, 8 crates | `crates/` | builds for `x86_64-pc-windows-gnu` and Linux, clippy-clean on both |
-| Transparent, frameless, always-on-top dock | `novabar-ui/ui/dock.slint`, `novabar-windows` | run on Linux/X11 with a compositor (screenshots); Win32 path compiled only |
+| Transparent, frameless, always-on-top dock | `novabar-ui/ui/dock.slint`, `novabar-windows` | run on Linux/X11 with a compositor (screenshots); **Windows build run under Wine**: dock shown at the top of the work area, live widgets, hover-expand |
 | Compact ⇄ expanded states, spring animation, cross-fade | `dock.slint`, `controller.rs` | xdotool test: hover expands, click pins, click collapses, window resizes 384×68 ⇄ 768×210 |
 | Hover-intent expansion, click-to-pin | `controller.rs` | same |
 | Widgets: Clock, CPU, RAM, Network | `novabar-widgets` | unit tests + live values in screenshots |
@@ -29,13 +29,13 @@ choice, threading, widget contract, window management).
 | Pending / Unsupported shown distinctly from zero | `Metric<T>`, widgets | unit tests |
 | Dark / light themes from JSON (`assets/themes`), follow Windows theme | `theme.rs`, `controller.rs` | light + bottom-edge run (screenshot) |
 | SQLite: migrations, settings, widget layout, per-minute metric history (7-day retention) | `novabar-storage`, `runtime.rs` | unit tests + DB inspected after runs |
-| Top / bottom edge, work-area aware, per-monitor DPI, multi-monitor selection | `geometry.rs`, `display.rs` | unit tests (geometry); Win32 calls compiled only |
+| Top / bottom edge, work-area aware, per-monitor DPI, multi-monitor selection | `geometry.rs`, `display.rs` | unit tests (geometry); monitor enumeration test passes under Wine |
 | Tool window (no taskbar/Alt+Tab), no focus stealing | `dock_window.rs` | compiled only |
 | DWM: rounded-corner control, border off, optional Acrylic/Mica with fallback | `dock_window.rs` | compiled only |
-| System tray menu (expand, show/hide, edge, theme, material, next display, autostart, quit), re-added if Explorer restarts | `shell.rs` | compiled only |
-| Global hotkeys: Ctrl+Alt+N (expand), Ctrl+Alt+H (show/hide) | `shell.rs` | compiled only |
+| System tray menu (expand, show/hide, edge, theme, material, next display, autostart, quit), re-added if Explorer restarts | `shell.rs` | tray icon created under Wine; menu not exercised |
+| Global hotkeys: Ctrl+Alt+N (expand), Ctrl+Alt+H (show/hide) | `shell.rs` | registered under Wine (shortcut hint shown); key presses not exercised |
 | Hide while a fullscreen app is focused | `display.rs`, `shell.rs` | compiled only |
-| Launch at sign-in (HKCU Run key) | `autostart.rs` | compiled only |
+| Launch at sign-in (HKCU Run key) | `autostart.rs` | Run-key round-trip test passes under Wine |
 | Single instance, file logging, panic logging | `instance.rs`, `logging.rs` | compiled / run on Linux |
 | **Phase 2** | | |
 | Widget bodies: Metric / Calendar / List / Text; schema-driven settings; per-instance user data | `novabar-core/src/widget.rs` | unit tests |
@@ -50,13 +50,13 @@ choice, threading, widget contract, window management).
 | Dock accepts keyboard focus only while a text field is being edited | `dock_window.rs` (`set_keyboard_focusable`) | compiled only |
 | **Phase 3** | | |
 | Dedicated sampler thread owning all OS handles; widgets request changes via `SystemCommand` | `novabar-monitoring/src/lib.rs` | unit tests (spawn, publish, command, prompt join) |
-| GPU usage (PDH `GPU Engine`, Task Manager aggregation), adapter name + VRAM (DXGI) | `win/gpu.rs`, `gpu.rs` | aggregation unit-tested; Win32 compiled only |
+| GPU usage (PDH `GPU Engine`, Task Manager aggregation), adapter name + VRAM (DXGI) | `win/gpu.rs`, `gpu.rs` | aggregation unit-tested; PDH/DXGI initialise under Wine (no GPU there → Unsupported) |
 | GPU temperature: NVIDIA via NVML (loaded from `System32` by absolute path); Linux amdgpu sysfs | `gpu.rs` | sysfs parser tested on fixtures; NVML compiled only |
 | CPU temperature (sysinfo sensors, package-sensor selection) | `sensors.rs` | selection unit-tested; no sensors in the test VM (shows n/a) |
 | Disk: system-volume free space + live read/write activity | `sensors.rs`, `disk.rs` | **live on Linux** (screenshot) |
 | Battery: Windows `GetSystemPowerStatus`, Linux power-supply sysfs | `power.rs`, `battery.rs` | both decoders unit-tested; no battery in the test VM (shows n/a) |
-| Now Playing: Windows media session (GSMTC) title/artist/app, prev/play-pause/next | `win/media.rs`, `media.rs` | widget logic unit-tested; layout checked with design fixture; WinRT compiled only |
-| Volume: default-device master volume, mute, step (Core Audio) | `win/audio.rs`, `volume.rs` | widget logic unit-tested; layout checked with design fixture; COM compiled only |
+| Now Playing: Windows media session (GSMTC) title/artist/app, prev/play-pause/next | `win/media.rs`, `media.rs` | widget logic unit-tested; layout checked with design fixture; WinRT initialises under Wine (API absent there → Unsupported) |
+| Volume: default-device master volume, mute, step (Core Audio) | `win/audio.rs`, `volume.rs` | widget logic unit-tested; layout checked with design fixture; Core Audio initialises under Wine (no device → Unsupported) |
 | New widgets: GPU, CPU temp, GPU temp, Disk, Battery, Now Playing, Volume (14 total) | `novabar-widgets` | unit tests; all render in the live dock |
 | **Phase 4** | | |
 | Widgets declare `DataRequest`s; async scheduler with backoff, rate-limit handling, stale-result discard, panic containment | `novabar-core/src/integration.rs`, `novabar-app/src/integrations.rs` | unit tests |
@@ -70,7 +70,7 @@ choice, threading, widget contract, window management).
 | Anthropic API usage: month-to-date cost + tokens (Usage & Cost Analytics API, Admin key) | `providers/ai.rs`, `ai.rs` | mock-server tests to the documented shape; **live** request to api.anthropic.com correctly rejected a fake key (401) |
 | OpenAI API usage: month-to-date cost (Costs API, Admin key) | `providers/ai.rs`, `ai.rs` | mock-server tests only; API docs and host were unreachable from the build VM, so the shape follows OpenAI's published format from memory |
 | DeepSeek balance (API key) | `providers/ai.rs`, `ai.rs` | mock-server tests only (host unreachable from the build VM) |
-| Credentials in Windows Credential Manager; password fields in the gallery; never in config, DB or logs | `credentials.rs`, `gallery.slint`, `controller.rs` | live: fake key saved, refetch triggered, key absent from DB/WAL/log; CredMan compiled only |
+| Credentials in Windows Credential Manager; password fields in the gallery; never in config, DB or logs | `credentials.rs`, `gallery.slint`, `controller.rs` | live: fake key saved, refetch triggered, key absent from DB/WAL/log; Credential Manager round-trip test passes under Wine |
 | Text settings fields (city, repo, URLs, path) | `gallery.slint` | live in the gallery |
 | **Phase 5** | | |
 | Icon generated in Rust (tray, .exe, installer); embedded manifest (asInvoker, PerMonitorV2, UTF-8) + VERSIONINFO | `novabar-brand`, `novabar-app/build.rs` | resources listed/extracted from the built .exe |
@@ -92,15 +92,19 @@ choice, threading, widget contract, window management).
 | Spotify: now playing on any device, progress, play/pause/next/previous via the Web API (403 → "needs Premium", 404 → "no active device", 204 → idle) | `providers/spotify.rs`, `spotify.rs` | mock-server tests; widget tests (one command at a time, never retried); design fixture. Spotify's hosts are blocked by the build VM's network proxy, so it was not called live |
 | Customize: account rows (Connect / Disconnect) and read-only list cards | `gallery.slint`, `components.slint` | live (screenshots) |
 | **Plugins**: sandboxed WebAssembly widgets (wasmi interpreter, no host imports, fuel + memory caps, validated manifest and replies); optional `system` and per-host HTTPS permissions; Rust SDK, example plugin, `cargo xtask plugin` | `novabar-plugins`, `novabar-plugin-sdk`, `plugins/moon-phase` | sandbox tests (WASI import refused, endless loop out of fuel, memory cap, hostile reply pointers, URL permission checks, crash → stopped); end-to-end test builds the example to wasm and drives it as a widget (~0.4 ms per update, debug); **live**: loaded at start-up, card + Settings → Plugins, hemisphere setting reached the plugin and was saved; broken plugin reported, removed plugin kept as an "Unavailable" card with its row intact |
-| Brightness: built-in panel via WMI (`WmiMonitorBrightness` / `WmiSetBrightness`), else external monitor via DDC/CI; Linux `/sys/class/backlight` (shown read-only without write permission) | `brightness.rs` (monitoring + widget) | sysfs fixture test (read, step, never fully off); widget tests; WMI/DDC compiled only. The build VM has no backlight, so live it reads "Not available" |
+| Brightness: built-in panel via WMI (`WmiMonitorBrightness` / `WmiSetBrightness`), else external monitor via DDC/CI; Linux `/sys/class/backlight` (shown read-only without write permission) | `brightness.rs` (monitoring + widget) | sysfs fixture test (read, step, never fully off); widget tests; WMI/DDC initialise under Wine and report Unsupported; the step command returns an error, not a crash. The build VM has no backlight, so live it reads "Not available" |
 | Settings page in Customize: theme, material, position, edge distance, behaviour switches, shortcuts, custom themes, about | `gallery.slint`, `controller.rs` | live (screenshots) |
 | Custom themes: JSON files in the themes folder, "Create theme from current", validated and size-capped | `themes.rs` | unit tests; live: custom theme applied to dock + window and persisted |
 | Configurable global shortcuts with validation, duplicate check and "taken by another app" feedback; live re-registration | `KeyCombo`, `shell.rs` | parser tests; invalid shortcut rejected live; Win32 re-registration compiled only |
 
 **"Compiled only"** means the Win32 code type-checks and links against the
-real Windows API (MinGW cross-build) but has not been executed: the
-development container could not run Wine. Run it on Windows 10/11 before
-relying on those rows.
+real Windows API (MinGW cross-build) but has not been executed. **"Under
+Wine"** means the Windows build ran under Wine 9 on Linux (see
+[RELEASING.md](docs/RELEASING.md#testing-the-windows-build-under-wine)):
+real Win32 calls, but Wine is not Windows. It has no DWM materials, GPU
+counters or media session, and the full app needs a local patch there
+because `sysinfo` calls a PDH function Wine lacks. Run on Windows 10/11
+before relying on either.
 
 ### Not yet implemented (roadmap)
 
