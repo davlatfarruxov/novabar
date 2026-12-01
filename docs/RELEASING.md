@@ -70,6 +70,19 @@ the app, then relaunches the installed version.
    tray icon, hotkeys, Credential Manager entries, uninstall.
 4. Sign and verify `latest.json`; publish.
 
+## Publishing a GitHub Release
+
+1. Bump `version` in the workspace `Cargo.toml` (e.g. `0.2.0`), commit, push.
+2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
+3. `.github/workflows/release.yml` checks that the tag matches the version,
+   runs the tests, builds the MSI and the example plugin, and publishes a
+   Release with `NovaBar-<version>-x64.msi`, `plugin-examples.moon-phase.zip`
+   and `SHA256SUMS.txt`.
+
+The MSI's UpgradeCode is fixed, so installing a newer release upgrades in
+place. For signed auto-update, also create `latest.json` with
+`cargo xtask sign` (see above) and attach it to the release.
+
 ## Testing the Windows build under Wine
 
 The cross-compiled test binaries and the app run under Wine 9 on Linux.
