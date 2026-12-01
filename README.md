@@ -196,9 +196,19 @@ every 1.5 s):
 | FemtoVG / OpenGL (CPU-emulated Mesa llvmpipe here) | 0.67 % | 134 MB | 14 |
 | Slint software renderer | 0.23 % | 22 MB | 5 |
 
-Most of the OpenGL RSS is the emulated GL driver. On a real GPU it will differ,
-so re-measure on Windows hardware. Windows release binary: 15.2 MB.
+Most of the OpenGL RSS is the emulated GL driver; on a real GPU it will differ.
 (Measured after Phase 3, which added disk and sensor sampling to every tick.)
+
+**Real Windows** (GitHub Actions `windows-latest` VM, release build, Slint
+software renderer because the VM has no GPU, default four widgets, 30 s idle
+after a 12 s start-up). This is measured on every CI run; see the run summary:
+
+| Idle CPU (one core) | Working set | Private bytes | Threads | novabar.exe |
+|---|---|---|---|---|
+| 0.16 % | 39.7 MB | 12 MB | 12 | 20.5 MB |
+
+The GPU (FemtoVG/OpenGL) renderer on a real graphics card is still to be
+measured on your machine.
 
 ## License
 
