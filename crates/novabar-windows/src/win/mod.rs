@@ -10,7 +10,7 @@ mod instance;
 mod shell;
 mod system_theme;
 
-pub use autostart::{autostart_enabled, set_autostart};
+pub use autostart::{attach_parent_console, autostart_enabled, installed_dir, set_autostart};
 pub use credentials::{secret_delete, secret_get, secret_set};
 pub use display::{foreground_is_fullscreen, monitor_of_window, monitors};
 pub use dock_window::{

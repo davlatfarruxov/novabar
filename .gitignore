@@ -3,3 +3,5 @@
 *.db-wal
 *.db-shm
 *.log
+*.key
+latest.json

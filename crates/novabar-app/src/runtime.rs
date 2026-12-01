@@ -46,6 +46,9 @@ pub enum Command {
     SetPaused(bool),
     /// A credential was saved or removed: refetch the integrations using it.
     SecretChanged(String),
+    /// Check the update feed now (tray menu; Windows only).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    CheckUpdatesNow,
     Shutdown,
 }
 
@@ -81,6 +84,7 @@ pub fn spawn(
     specs: Vec<WidgetInstanceSpec>,
     storage: Arc<Mutex<Storage>>,
     ui: slint::Weak<DockWindow>,
+    updates: Option<(novabar_update::UpdateConfig, std::path::PathBuf)>,
 ) -> anyhow::Result<RuntimeHandle> {
     let (tx, rx) = mpsc::unbounded_channel();
     let thread = std::thread::Builder::new().name("novabar-runtime".into()).spawn(move || {
@@ -91,7 +95,7 @@ pub fn spawn(
                 return;
             }
         };
-        rt.block_on(run(registry, specs, storage, ui, rx));
+        rt.block_on(run(registry, specs, storage, ui, rx, updates));
         tracing::info!("runtime stopped");
     })?;
     Ok(RuntimeHandle { tx, thread: Some(thread) })
@@ -322,7 +326,7 @@ impl Runtime {
                     push(&self.ui, HostUpdate::Layout(self.host.layout()));
                 }
             }
-            Command::Shutdown => unreachable!("handled by the loop"),
+            Command::Shutdown | Command::CheckUpdatesNow => unreachable!("handled by the loop"),
         }
     }
 }
@@ -340,7 +344,12 @@ async fn run(
     storage: Arc<Mutex<Storage>>,
     ui: slint::Weak<DockWindow>,
     mut rx: mpsc::UnboundedReceiver<Command>,
+    updates: Option<(novabar_update::UpdateConfig, std::path::PathBuf)>,
 ) {
+    let update_now = Arc::new(tokio::sync::Notify::new());
+    if let Some((cfg, dir)) = updates {
+        tokio::spawn(crate::update::checker(cfg, dir, update_now.clone()));
+    }
     let monitor = match novabar_monitoring::Monitor::spawn(novabar_monitoring::DEFAULT_INTERVAL) {
         Ok(m) => m,
         Err(e) => {
@@ -422,6 +431,7 @@ async fn run(
             }
             cmd = rx.recv() => match cmd {
                 Some(Command::Shutdown) | None => break,
+                Some(Command::CheckUpdatesNow) => update_now.notify_one(),
                 Some(cmd) => rt.handle(cmd),
             }
         }

@@ -66,3 +66,35 @@ pub fn set_autostart(enabled: bool) -> std::io::Result<()> {
         Err(std::io::Error::from_raw_os_error(rc.0 as i32))
     }
 }
+
+/// Folder the MSI installed NovaBar into (written by the installer to
+/// `HKCU\Software\NovaBar\InstallDir`), if installed.
+pub fn installed_dir() -> Option<std::path::PathBuf> {
+    let mut buf = [0u16; 1024];
+    let mut size = std::mem::size_of_val(&buf) as u32;
+    // SAFETY: buffer and size describe a valid writable region.
+    let rc = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\NovaBar"),
+            w!("InstallDir"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buf.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    if rc != ERROR_SUCCESS {
+        return None;
+    }
+    let len = (size as usize / 2).saturating_sub(1).min(buf.len());
+    let dir = std::path::PathBuf::from(String::from_utf16_lossy(&buf[..len]));
+    dir.is_dir().then_some(dir)
+}
+
+/// Let a GUI-subsystem process print to the terminal it was started from.
+pub fn attach_parent_console() -> bool {
+    use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
+    // SAFETY: plain Win32 call; failure just means there is no parent console.
+    unsafe { AttachConsole(ATTACH_PARENT_PROCESS) }.is_ok()
+}

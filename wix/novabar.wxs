@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NovaBar per-user installer (no administrator rights).
+  Build on Linux:   cargo xtask msi          (uses msitools' wixl)
+  Build on Windows: wix build (WiX v4+) or candle/light (WiX 3) with the same -d defines.
+  Defines: Version (x.y.z), ExePath, IconPath. Blocks between FULLWIX-BEGIN/END
+  use elements msitools' wixl lacks; `cargo xtask msi` strips them for wixl.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="NovaBar"
+           Language="1033"
+           Version="$(var.Version)"
+           Manufacturer="NovaBar contributors"
+           UpgradeCode="6B1D3F7A-2C4E-4E0B-9C5D-8A1F2E3B4C5D">
+
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perUser"
+             Description="NovaBar desktop dock"
+             Comments="Per-user install; no administrator rights needed." />
+
+    <!-- Per-user install into %LOCALAPPDATA%\Programs (no elevation). -->
+    <Property Id="ALLUSERS" Value="2" />
+    <Property Id="MSIINSTALLPERUSER" Value="1" />
+
+    <!-- Replace any older version; refuse silent downgrades. -->
+    <Upgrade Id="6B1D3F7A-2C4E-4E0B-9C5D-8A1F2E3B4C5D">
+      <UpgradeVersion OnlyDetect="no" Property="PREVIOUSFOUND" Minimum="0.0.0" IncludeMinimum="yes" Maximum="$(var.Version)" IncludeMaximum="no" />
+      <UpgradeVersion OnlyDetect="yes" Property="NEWERFOUND" Minimum="$(var.Version)" IncludeMinimum="no" />
+    </Upgrade>
+    <Condition Message="A newer version of NovaBar is already installed.">NOT NEWERFOUND</Condition>
+    <InstallExecuteSequence>
+      <RemoveExistingProducts After="InstallInitialize" />
+    </InstallExecuteSequence>
+
+    <Media Id="1" Cabinet="novabar.cab" EmbedCab="yes" />
+
+    <Icon Id="NovaBarIcon" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="NovaBarIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/novabar/novabar" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsDir" Name="Programs">
+          <Directory Id="INSTALLDIR" Name="NovaBar">
+            <Component Id="MainExecutable" Guid="0E5A7C2B-6F31-4D8A-A4B2-7C9E1D3F5A61" Win64="yes">
+              <File Id="NovaBarExe" Name="novabar.exe" Source="$(var.ExePath)" />
+              <!-- Per-user components need an HKCU key path. -->
+              <RegistryValue Root="HKCU" Key="Software\NovaBar" Name="InstallDir" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
+              <!-- FULLWIX-BEGIN (stripped by `cargo xtask msi` for wixl) -->
+              <!-- Remove the "launch at sign-in" entry the app may have created.
+                   Full WiX only: msitools' wixl lacks RemoveRegistryValue, so a
+                   wixl-built MSI leaves that HKCU Run value behind on uninstall. -->
+              <RemoveRegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="NovaBar" />
+              <!-- FULLWIX-END -->
+              <RemoveFolder Id="RemoveInstallDir" On="uninstall" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="StartMenuShortcut" Guid="9D4C2E1A-3B5F-4A7E-8C6D-2F1E0A9B8C7D">
+          <Shortcut Id="NovaBarShortcut" Name="NovaBar" Description="NovaBar desktop dock"
+                    Target="[INSTALLDIR]novabar.exe" WorkingDirectory="INSTALLDIR" Icon="NovaBarIcon" />
+          <RegistryValue Root="HKCU" Key="Software\NovaBar" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+
+    <Feature Id="Main" Title="NovaBar" Level="1">
+      <ComponentRef Id="MainExecutable" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Product>
+</Wix>

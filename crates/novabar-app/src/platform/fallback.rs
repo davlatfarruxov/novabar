@@ -46,7 +46,7 @@ pub fn monitors() -> Vec<MonitorInfo> {
         })
         .unwrap_or((1920, 1080));
     let r = PhysRect { left: 0, top: 0, right: w, bottom: h };
-    vec![MonitorInfo { bounds: r, work_area: r, primary: true, scale: 1.0 }]
+    vec![MonitorInfo { id: novabar_windows::stable_id("primary"), bounds: r, work_area: r, primary: true, scale: 1.0 }]
 }
 
 pub fn system_prefers_dark() -> bool {

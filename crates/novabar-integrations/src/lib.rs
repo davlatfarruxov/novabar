@@ -9,10 +9,11 @@
 mod http;
 pub mod providers;
 mod secret;
-#[cfg(test)]
-pub(crate) mod testserver;
+/// In-process HTTP server for tests (also used by other crates' tests).
+#[cfg(any(test, feature = "test-support"))]
+pub mod testserver;
 
-pub use http::Http;
+pub use http::{check_status, transport_error, Http};
 pub use novabar_core::{DataError, DataResult};
 pub use providers::fetch;
 pub use secret::{valid_secret_name, validate_secret_value, Secret};

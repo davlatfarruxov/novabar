@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64 msitools wixl xvfb libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2 libgl1 libegl1
+      - name: Clippy (Linux + Windows targets)
+        run: |
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo clippy --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
+      - name: Tests
+        run: cargo test --workspace
+      - name: Smoke test (Linux dev preview, software renderer)
+        run: |
+          NOVABAR_DATA_DIR=$RUNNER_TEMP/nb NOVABAR_EXIT_AFTER_MS=5000 SLINT_BACKEND=winit-software \
+            xvfb-run -a ./target/debug/novabar
+          grep -q "NovaBar exited cleanly" $RUNNER_TEMP/nb/logs/novabar.log
+      - name: Build MSI
+        run: cargo xtask msi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: novabar-msi
+          path: target/dist/NovaBar-*-x64.msi
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests (includes Win32 integration tests)
+        run: cargo test --workspace
+      - name: Build release
+        run: cargo build --release -p novabar-app
+      - name: CLI
+        run: |
+          ./target/release/novabar.exe --version
+          ./target/release/novabar.exe --diagnose
+      - name: Smoke test (real Windows; runners have no OpenGL, so use the software renderer)
+        shell: pwsh
+        run: |
+          $env:NOVABAR_DATA_DIR = "$env:RUNNER_TEMP\nb"
+          $env:NOVABAR_EXIT_AFTER_MS = "8000"
+          $env:SLINT_BACKEND = "winit-software"
+          $p = Start-Process ./target/release/novabar.exe -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "exit code $($p.ExitCode)" }
+          Get-Content "$env:RUNNER_TEMP\nb\logs\novabar.log"
+          if (-not (Select-String -Quiet "NovaBar exited cleanly" "$env:RUNNER_TEMP\nb\logs\novabar.log")) { throw "no clean exit" }

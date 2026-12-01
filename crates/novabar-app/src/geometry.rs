@@ -38,10 +38,12 @@ pub fn dock_rect(
     PhysRect { left, top, right: left + w, bottom: top + h }
 }
 
-/// Pick the configured monitor, falling back to the primary (or first).
-pub fn choose_monitor(monitors: &[MonitorInfo], index: Option<usize>) -> Option<MonitorInfo> {
-    index
-        .and_then(|i| monitors.get(i).copied())
+/// Pick the configured monitor: by stable id if it is connected, else by
+/// index, else the primary (or first). The preference is kept, so the dock
+/// returns to a display when it is reconnected.
+pub fn choose_monitor(monitors: &[MonitorInfo], id: Option<u64>, index: Option<usize>) -> Option<MonitorInfo> {
+    id.and_then(|id| monitors.iter().find(|m| m.id == id).copied())
+        .or_else(|| index.and_then(|i| monitors.get(i).copied()))
         .or_else(|| monitors.iter().find(|m| m.primary).copied())
         .or_else(|| monitors.first().copied())
 }
@@ -52,6 +54,7 @@ mod tests {
 
     fn mon(scale: f32) -> MonitorInfo {
         MonitorInfo {
+            id: 1,
             bounds: PhysRect { left: 0, top: 0, right: 2560, bottom: 1440 },
             work_area: PhysRect { left: 0, top: 0, right: 2560, bottom: 1392 },
             primary: true,
@@ -94,10 +97,16 @@ mod tests {
     fn monitor_choice() {
         let mut second = mon(1.0);
         second.primary = false;
+        second.id = 2;
         second.bounds.left = 2560;
         let list = [mon(1.0), second];
-        assert_eq!(choose_monitor(&list, Some(1)), Some(second));
-        assert_eq!(choose_monitor(&list, Some(7)), Some(list[0]), "stale index falls back to primary");
-        assert_eq!(choose_monitor(&[], None), None);
+        assert_eq!(choose_monitor(&list, None, Some(1)), Some(second));
+        assert_eq!(choose_monitor(&list, None, Some(7)), Some(list[0]), "stale index falls back to primary");
+        assert_eq!(choose_monitor(&[], None, None), None);
+        // Stable id wins even if the enumeration order changed.
+        let reordered = [second, mon(1.0)];
+        assert_eq!(choose_monitor(&reordered, Some(2), Some(1)), Some(second));
+        // Disconnected preferred display: fall back, keep the preference.
+        assert_eq!(choose_monitor(&[mon(1.0)], Some(2), None), Some(mon(1.0)));
     }
 }

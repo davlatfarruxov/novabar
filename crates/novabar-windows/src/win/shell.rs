@@ -21,7 +21,7 @@ use windows::Win32::UI::Shell::{
     NIM_SETVERSION, NIN_SELECT, NOTIFYICONDATAW, NOTIFYICON_VERSION_4,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreateIcon, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
+    AppendMenuW, CreateIcon, GetSystemMetrics, LoadImageW, IMAGE_ICON, LR_DEFAULTCOLOR, SM_CXSMICON, SM_CYSMICON, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
     DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, KillTimer,
     PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetForegroundWindow,
     SetTimer, TrackPopupMenu, TranslateMessage, HICON, HMENU, MF_CHECKED, MF_SEPARATOR, MF_STRING,
@@ -89,11 +89,13 @@ pub enum TrayCommand {
     BackdropMica,
     NextMonitor,
     ToggleAutostart,
+    CheckUpdates,
+    InstallUpdate,
     Quit,
 }
 
 impl TrayCommand {
-    const ALL: [TrayCommand; 14] = [
+    const ALL: [TrayCommand; 16] = [
         Self::OpenGallery,
         Self::ToggleExpand,
         Self::ToggleVisible,
@@ -107,6 +109,8 @@ impl TrayCommand {
         Self::BackdropMica,
         Self::NextMonitor,
         Self::ToggleAutostart,
+        Self::CheckUpdates,
+        Self::InstallUpdate,
         Self::Quit,
     ];
 
@@ -131,6 +135,10 @@ pub struct TrayMenuState {
     pub backdrop: u8,
     pub monitor_count: usize,
     pub autostart: bool,
+    /// This build has a signed update feed configured.
+    pub updates_configured: bool,
+    /// A verified update has been downloaded and can be installed.
+    pub update_ready: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -354,33 +362,35 @@ unsafe fn remove_tray_icon(h: HWND) {
     }
 }
 
-/// 32x32 premultiplied-alpha "nova orb" generated procedurally (no binary assets).
+/// `MAKEINTRESOURCEW(id)`: a resource ID passed in a string pointer slot.
+fn make_int_resource(id: u16) -> PCWSTR {
+    PCWSTR(std::ptr::without_provenance(id as usize))
+}
+
+/// The tray icon: the executable's embedded icon (resource 1) at the
+/// system small-icon size, or the same orb rendered at runtime as a fallback.
 fn create_orb_icon() -> HICON {
-    const N: usize = 32;
-    let mut bgra = vec![0u8; N * N * 4];
-    for y in 0..N {
-        for x in 0..N {
-            let (fx, fy) = (x as f32 + 0.5 - 16.0, y as f32 + 0.5 - 16.0);
-            let d = (fx * fx + fy * fy).sqrt();
-            let alpha = (14.5 - d).clamp(0.0, 1.0);
-            // Diagonal violet -> cyan gradient with a soft top-left highlight.
-            let t = ((x + y) as f32 / (2.0 * N as f32)).clamp(0.0, 1.0);
-            let hl = (1.0 - ((fx + 6.0).powi(2) + (fy + 6.0).powi(2)).sqrt() / 10.0).clamp(0.0, 1.0) * 0.5;
-            let r = (0x8b as f32 * (1.0 - t) + 0x42 as f32 * t) * (1.0 - hl) + 255.0 * hl;
-            let g = (0x7b as f32 * (1.0 - t) + 0xd9 as f32 * t) * (1.0 - hl) + 255.0 * hl;
-            let b = (0xff as f32 * (1.0 - t) + 0xf4 as f32 * t) * (1.0 - hl) + 255.0 * hl;
-            let i = (y * N + x) * 4;
-            bgra[i] = (b * alpha) as u8;
-            bgra[i + 1] = (g * alpha) as u8;
-            bgra[i + 2] = (r * alpha) as u8;
-            bgra[i + 3] = (alpha * 255.0) as u8;
-        }
-    }
-    let and_mask = [0u8; N * N / 8];
-    // SAFETY: buffers match the documented sizes for a 32x32, 32bpp icon.
+    // SAFETY: resource lookup in our own module; sizes from GetSystemMetrics.
     unsafe {
-        let hinst = GetModuleHandleW(None).ok().map(Into::into);
-        CreateIcon(hinst, N as i32, N as i32, 1, 32, and_mask.as_ptr(), bgra.as_ptr()).unwrap_or_else(|e| {
+        let hinst = GetModuleHandleW(None).ok();
+        let cx = GetSystemMetrics(SM_CXSMICON).max(16);
+        let cy = GetSystemMetrics(SM_CYSMICON).max(16);
+        if let Some(h) = hinst {
+            if let Ok(img) = LoadImageW(Some(h.into()), make_int_resource(1), IMAGE_ICON, cx, cy, LR_DEFAULTCOLOR) {
+                return HICON(img.0);
+            }
+        }
+        let n = cx as u32;
+        let rgba = novabar_brand::orb_rgba(n);
+        // CreateIcon wants premultiplied BGRA rows.
+        let mut bgra = Vec::with_capacity(rgba.len());
+        for p in rgba.chunks_exact(4) {
+            let a = p[3] as u16;
+            let pm = |c: u8| ((c as u16 * a) / 255) as u8;
+            bgra.extend_from_slice(&[pm(p[2]), pm(p[1]), pm(p[0]), p[3]]);
+        }
+        let and_mask = vec![0u8; (n.div_ceil(32) * 4 * n) as usize];
+        CreateIcon(hinst.map(Into::into), n as i32, n as i32, 1, 32, and_mask.as_ptr(), bgra.as_ptr()).unwrap_or_else(|e| {
             tracing::warn!(error = %e, "CreateIcon failed; tray icon will be blank");
             HICON::default()
         })
@@ -422,6 +432,11 @@ unsafe fn show_tray_menu(h: HWND) {
         }
         sep(menu);
         item(menu, TrayCommand::ToggleAutostart, w!("Launch at sign-in"), state.autostart);
+        if state.update_ready {
+            item(menu, TrayCommand::InstallUpdate, w!("Install update and restart"), false);
+        } else if state.updates_configured {
+            item(menu, TrayCommand::CheckUpdates, w!("Check for updates"), false);
+        }
         sep(menu);
         item(menu, TrayCommand::Quit, w!("Quit NovaBar"), false);
 

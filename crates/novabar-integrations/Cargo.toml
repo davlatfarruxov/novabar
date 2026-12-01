@@ -18,5 +18,8 @@ tokio.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
 
+[features]
+test-support = []
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["rt", "macros", "net", "io-util", "time"] }

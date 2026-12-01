@@ -48,7 +48,8 @@ impl Http {
         Ok(Self { client })
     }
 
-    pub(crate) fn inner(&self) -> &reqwest::Client {
+    /// The underlying client (for streaming downloads).
+    pub fn inner(&self) -> &reqwest::Client {
         &self.client
     }
 
@@ -72,7 +73,7 @@ impl Http {
 
 /// Describe a transport error without echoing the URL (which may contain
 /// query parameters) or headers.
-pub(crate) fn transport_error(e: reqwest::Error) -> DataError {
+pub fn transport_error(e: reqwest::Error) -> DataError {
     let what = if e.is_timeout() {
         "timed out"
     } else if e.is_connect() {
@@ -86,7 +87,7 @@ pub(crate) fn transport_error(e: reqwest::Error) -> DataError {
 }
 
 /// Map an HTTP status to a [`DataError`], or pass the response through.
-pub(crate) fn check_status(resp: Response) -> Result<Response, DataError> {
+pub fn check_status(resp: Response) -> Result<Response, DataError> {
     let status = resp.status();
     if status.is_success() {
         return Ok(resp);

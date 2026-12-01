@@ -8,6 +8,7 @@ license.workspace = true
 
 [dependencies]
 tracing.workspace = true
+novabar-brand.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows.workspace = true

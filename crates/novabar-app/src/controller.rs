@@ -52,6 +52,9 @@ pub struct Controller {
     /// Row being dragged and the row it would land on.
     drag: Option<(usize, usize)>,
     registry: Arc<WidgetRegistry>,
+    updates_configured: bool,
+    /// Verified installer waiting to be applied: (version, path).
+    update_ready: Option<(String, std::path::PathBuf)>,
     gallery: Option<GalleryWindow>,
     gallery_state: GalleryState,
     #[cfg(windows)]
@@ -97,6 +100,7 @@ impl Controller {
         settings: AppSettings,
         runtime: RuntimeHandle,
         registry: Arc<WidgetRegistry>,
+        updates_configured: bool,
     ) {
         let ctrl = Controller {
             ui: ui.as_weak(),
@@ -115,6 +119,8 @@ impl Controller {
             editing: false,
             drag: None,
             registry,
+            updates_configured,
+            update_ready: None,
             gallery: None,
             gallery_state: GalleryState::default(),
             #[cfg(windows)]
@@ -348,7 +354,7 @@ impl Controller {
     pub fn relayout(&mut self) {
         let Some(ui) = self.ui.upgrade() else { return };
         let monitors = platform::monitors();
-        let Some(monitor) = geometry::choose_monitor(&monitors, self.settings.monitor) else {
+        let Some(monitor) = geometry::choose_monitor(&monitors, self.settings.monitor_id, self.settings.monitor) else {
             tracing::warn!("no monitors reported; leaving window where it is");
             return;
         };
@@ -389,13 +395,30 @@ impl Controller {
 
     #[cfg_attr(not(windows), allow(dead_code))]
     fn next_monitor(&mut self) {
-        let n = platform::monitors().len();
-        if n > 1 {
-            let current = self.settings.monitor.unwrap_or(0).min(n - 1);
-            self.settings.monitor = Some((current + 1) % n);
+        let monitors = platform::monitors();
+        if monitors.len() > 1 {
+            let current = geometry::choose_monitor(&monitors, self.settings.monitor_id, self.settings.monitor)
+                .and_then(|m| monitors.iter().position(|x| x.id == m.id))
+                .unwrap_or(0);
+            let next = (current + 1) % monitors.len();
+            self.settings.monitor = Some(next);
+            self.settings.monitor_id = Some(monitors[next].id);
             self.relayout();
+            self.relayout_after_dpi_change();
             self.save_settings();
         }
+    }
+
+    /// Moving between displays with different scaling makes Windows send
+    /// WM_DPICHANGED, and the toolkit then resizes the window to the suggested
+    /// rect. Re-apply our placement once that has settled.
+    fn relayout_after_dpi_change(&self) {
+        Timer::single_shot(Duration::from_millis(200), || {
+            with_controller(|c| {
+                c.current_rect = None;
+                c.relayout();
+            })
+        });
     }
 
     // ---- appearance -----------------------------------------------------
@@ -443,6 +466,25 @@ impl Controller {
         self.apply_theme();
         self.save_settings();
         self.sync_menu();
+    }
+
+    // ---- updates -----------------------------------------------------------
+
+    pub fn on_update_ready(&mut self, version: String, path: std::path::PathBuf) {
+        tracing::info!(%version, "update ready to install from the tray menu");
+        self.update_ready = Some((version, path));
+        self.sync_menu();
+    }
+
+    fn install_update(&mut self) {
+        let Some((version, path)) = self.update_ready.clone() else { return };
+        match crate::update::launch_installer(&path) {
+            Ok(()) => {
+                tracing::info!(%version, "installing update; exiting");
+                let _ = slint::quit_event_loop();
+            }
+            Err(e) => tracing::error!(error = %e, "could not start the update installer"),
+        }
     }
 
     // ---- widget gallery -------------------------------------------------
@@ -638,6 +680,8 @@ impl Controller {
             },
             monitor_count: platform::monitors().len(),
             autostart: platform::autostart_enabled(),
+            updates_configured: self.updates_configured,
+            update_ready: self.update_ready.is_some(),
         }
     }
 
@@ -714,6 +758,8 @@ impl Controller {
                 }
                 self.sync_menu();
             }
+            ShellEvent::Tray(TrayCommand::CheckUpdates) => self.send(Command::CheckUpdatesNow),
+            ShellEvent::Tray(TrayCommand::InstallUpdate) => self.install_update(),
             ShellEvent::Tray(TrayCommand::Quit) => {
                 let _ = slint::quit_event_loop();
             }
@@ -721,6 +767,7 @@ impl Controller {
             ShellEvent::DisplayChanged => {
                 self.current_rect = None;
                 self.relayout();
+                self.relayout_after_dpi_change();
                 self.sync_menu();
             }
             ShellEvent::SystemThemeChanged => {

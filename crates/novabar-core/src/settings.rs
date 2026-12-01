@@ -41,11 +41,15 @@ pub struct AppSettings {
     pub edge: DockEdge,
     /// Index into the OS monitor list; `None` = primary monitor.
     pub monitor: Option<usize>,
+    /// Preferred display by stable id (wins over `monitor` when connected).
+    pub monitor_id: Option<u64>,
     pub theme: ThemeMode,
     pub backdrop: Backdrop,
     pub expand_on_hover: bool,
     /// Hide the dock while a fullscreen app (game, video, presentation) is focused.
     pub hide_on_fullscreen: bool,
+    /// Check the publisher's signed update feed (only if the build has one).
+    pub check_updates: bool,
     /// Distance from the screen edge in logical pixels.
     pub edge_offset: f32,
 }
@@ -55,11 +59,13 @@ impl Default for AppSettings {
         Self {
             edge: DockEdge::Top,
             monitor: None,
+            monitor_id: None,
             theme: ThemeMode::System,
             backdrop: Backdrop::Glass,
             expand_on_hover: true,
             hide_on_fullscreen: true,
             edge_offset: 8.0,
+            check_updates: true,
         }
     }
 }

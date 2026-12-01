@@ -210,6 +210,13 @@ Every source reports `Unsupported` when unavailable, so nothing is invented.
   embed credentials, pasted keys can't contain whitespace/CR/LF (header
   injection), responses are capped at 2 MB, `git` runs with fsmonitor and pager
   disabled and no console window.
+* Auto-update trusts only manifests signed with the Ed25519 key baked into
+  the build (strict verification over version, URL and SHA-256 with a domain
+  separator), requires https, verifies the installer hash while streaming,
+  caps sizes, and only renames a fully verified download into place. Builds
+  without a configured feed never contact any update server.
+* The executable manifest requests `asInvoker`; the MSI is per-user, so
+  nothing in NovaBar's lifecycle needs administrator rights.
 * Vendor libraries (NVML) are loaded from their absolute system path, never
   through the DLL search path, to avoid DLL planting.
 * `novabar_integrations::validate_endpoint` enforces HTTPS, rejects

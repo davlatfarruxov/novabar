@@ -1,0 +1,9 @@
+[package]
+name = "novabar-brand"
+description = "NovaBar's procedural brand mark: the orb icon as RGBA and multi-size .ico (no binary assets in the repo)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]

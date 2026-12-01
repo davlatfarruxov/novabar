@@ -3,7 +3,7 @@
 use windows::core::BOOL;
 use windows::Win32::Foundation::{LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
-    EnumDisplayMonitors, GetMonitorInfoW, MonitorFromWindow, HDC, HMONITOR, MONITORINFO,
+    EnumDisplayMonitors, GetMonitorInfoW, MonitorFromWindow, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
     MONITOR_DEFAULTTONEAREST,
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
@@ -23,11 +23,15 @@ fn rect(r: RECT) -> PhysRect {
 }
 
 fn info_for(mon: HMONITOR) -> Option<MonitorInfo> {
-    let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-    // SAFETY: `mi.cbSize` is initialised as required.
-    if !unsafe { GetMonitorInfoW(mon, &mut mi) }.as_bool() {
+    let mut ex = MONITORINFOEXW::default();
+    ex.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+    // SAFETY: MONITORINFOEXW starts with MONITORINFO; cbSize tells the API which one it got.
+    if !unsafe { GetMonitorInfoW(mon, &mut ex as *mut MONITORINFOEXW as *mut MONITORINFO) }.as_bool() {
         return None;
     }
+    let mi = ex.monitorInfo;
+    let len = ex.szDevice.iter().position(|c| *c == 0).unwrap_or(ex.szDevice.len());
+    let device = String::from_utf16_lossy(&ex.szDevice[..len]);
     let (mut dx, mut dy) = (96u32, 96u32);
     // SAFETY: valid monitor handle and out pointers.
     let scale = match unsafe { GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy) } {
@@ -35,6 +39,7 @@ fn info_for(mon: HMONITOR) -> Option<MonitorInfo> {
         Err(_) => 1.0,
     };
     Some(MonitorInfo {
+        id: crate::stable_id(&device),
         bounds: rect(mi.rcMonitor),
         work_area: rect(mi.rcWork),
         primary: mi.dwFlags & MONITORINFOF_PRIMARY != 0,

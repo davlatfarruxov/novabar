@@ -6,12 +6,14 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod cli;
 mod controller;
 mod geometry;
 mod integrations;
 mod logging;
 mod platform;
 mod runtime;
+mod update;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -34,6 +36,42 @@ fn data_dir() -> anyhow::Result<PathBuf> {
 }
 
 fn main() -> anyhow::Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mode = cli::parse(&args);
+    if mode != cli::Mode::Run {
+        // Release builds are GUI-subsystem; borrow the launching terminal.
+        #[cfg(windows)]
+        novabar_windows::attach_parent_console();
+    }
+    match mode {
+        cli::Mode::Run => {}
+        cli::Mode::Version => {
+            println!("{}", cli::version_line());
+            return Ok(());
+        }
+        cli::Mode::Help => {
+            print!("{}", cli::HELP);
+            return Ok(());
+        }
+        cli::Mode::Diagnose => {
+            print!("{}", cli::diagnose(&data_dir()?));
+            return Ok(());
+        }
+        cli::Mode::ApplyUpdate(msi) => {
+            let dir = data_dir()?;
+            logging::init(&dir.join("logs"));
+            tracing::info!(msi = %msi.display(), "applying update");
+            return update::apply_update(&msi).map_err(|e| {
+                tracing::error!(error = %e, "update failed");
+                anyhow::anyhow!(e)
+            });
+        }
+        cli::Mode::BadArgs(a) => {
+            eprintln!("unknown arguments: {a}\n\n{}", cli::HELP);
+            std::process::exit(2);
+        }
+    }
+
     let dir = data_dir()?;
     std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
     logging::init(&dir.join("logs"));
@@ -72,8 +110,14 @@ fn main() -> anyhow::Result<()> {
     let storage = Arc::new(Mutex::new(storage));
 
     let ui = DockWindow::new().context("creating dock window")?;
-    let runtime = runtime::spawn(registry.clone(), specs, storage.clone(), ui.as_weak())?;
-    Controller::install(&ui, storage, settings, runtime, registry);
+    let updates = settings
+        .check_updates
+        .then(novabar_update::UpdateConfig::from_build)
+        .flatten()
+        .map(|cfg| (cfg, update::updates_dir(&dir)));
+    let updates_configured = updates.is_some();
+    let runtime = runtime::spawn(registry.clone(), specs, storage.clone(), ui.as_weak(), updates)?;
+    Controller::install(&ui, storage, settings, runtime, registry, updates_configured);
 
     ui.show().context("showing dock window")?;
     Controller::attach_native();

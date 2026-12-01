@@ -12,7 +12,7 @@ cards.
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design (framework
 choice, threading, widget contract, window management).
 
-## Status: Phase 4 complete
+## Status: Phases 1–5 implemented (Windows runtime verification pending)
 
 ### Implemented
 
@@ -70,6 +70,15 @@ choice, threading, widget contract, window management).
 | DeepSeek balance (API key) | `providers/ai.rs`, `ai.rs` | mock-server tests only (host unreachable from the build VM) |
 | Credentials in Windows Credential Manager; password fields in the gallery; never in config, DB or logs | `credentials.rs`, `gallery.slint`, `controller.rs` | live: fake key saved, refetch triggered, key absent from DB/WAL/log; CredMan compiled only |
 | Text settings fields (city, repo, URLs, path) | `gallery.slint` | live in the gallery |
+| **Phase 5** | | |
+| Icon generated in Rust (tray, .exe, installer); embedded manifest (asInvoker, PerMonitorV2, UTF-8) + VERSIONINFO | `novabar-brand`, `novabar-app/build.rs` | resources listed/extracted from the built .exe |
+| Per-user MSI (no admin), Start Menu, upgrades, downgrade block | `wix/novabar.wxs`, `cargo xtask msi` | MSI built with wixl; tables, summary info and payload hash verified; **not installed on Windows** |
+| Signed auto-update: Ed25519 manifest + SHA-256, background download, tray "Install update and restart", helper applies MSI and relaunches | `novabar-update`, `update.rs` | sign/verify/tamper/download tests, CLI sign+verify; install helper compiled only |
+| Release tooling: `keygen`, `sign`, `verify`, `icon`, `msi` | `xtask` | run end to end |
+| Displays remembered by stable device id; re-placement after DPI changes | `display.rs`, `geometry.rs`, `controller.rs` | unit tests; Win32 compiled only |
+| CLI: `--version`, `--help`, `--diagnose` (no secret values), exit code 2 on bad args | `cli.rs` | run |
+| CI: clippy ×2 targets, tests, Linux smoke, MSI artifact; **Windows job runs Win32 integration tests + smoke launch on real Windows** | `.github/workflows/ci.yml` | Linux steps run locally; workflow itself not yet run |
+| Soak test: 6 min, 60 expand/collapse cycles, HTTP + git polling every 15 s | — | RSS flat (175–200 MB), threads/fds constant, 0 errors |
 
 **"Compiled only"** means the Win32 code type-checks and links against the
 real Windows API (MinGW cross-build) but has not been executed: the
@@ -91,8 +100,15 @@ relying on those rows.
 * **Phase 4 follow-ups:** Spotify Web API (needs OAuth with a user-registered
   client ID; playback control already works through Now Playing), Gmail and
   calendar events (OAuth), multiple GitHub accounts.
-* **Phase 5:** installer (MSIX/WiX), auto-update, embedded `.ico` resource,
-  configurable hotkeys, performance profiling on real hardware.
+* **Still to do:** run CI on real Windows and install the MSI on Windows 10/11;
+  code signing (Authenticode) of the .exe and MSI; configurable hotkeys;
+  GPU-renderer profiling on real hardware.
+
+## Install & release
+
+See [`docs/RELEASING.md`](docs/RELEASING.md): `cargo xtask msi` builds a
+per-user MSI (no admin rights); `cargo xtask keygen/sign/verify` handle signed
+auto-update manifests.
 
 ## Build
 
