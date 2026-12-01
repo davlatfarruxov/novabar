@@ -74,7 +74,7 @@ choice, threading, widget contract, window management).
 | Text settings fields (city, repo, URLs, path) | `gallery.slint` | live in the gallery |
 | **Phase 5** | | |
 | Icon generated in Rust (tray, .exe, installer); embedded manifest (asInvoker, PerMonitorV2, UTF-8) + VERSIONINFO | `novabar-brand`, `novabar-app/build.rs` | resources listed/extracted from the built .exe |
-| Per-user MSI (no admin), Start Menu, upgrades, downgrade block | `wix/novabar.wxs`, `cargo xtask msi` | MSI built with wixl; tables, summary info and payload hash verified; **not installed on Windows** |
+| Per-user MSI (no admin), Start Menu, upgrades, downgrade block | `wix/novabar.wxs`, `cargo xtask msi` | MSI built with wixl; tables, summary info and payload hash verified; **installed and uninstalled under Wine** (`msiexec /qn`): per-user folder, `InstallDir` key, Start Menu shortcut, installed exe runs; uninstall removes all three. Not yet installed on real Windows |
 | Signed auto-update: Ed25519 manifest + SHA-256, background download, tray "Install update and restart", helper applies MSI and relaunches | `novabar-update`, `update.rs` | sign/verify/tamper/download tests, CLI sign+verify; install helper compiled only |
 | Release tooling: `keygen`, `sign`, `verify`, `icon`, `msi` | `xtask` | run end to end |
 | Displays remembered by stable device id; re-placement after DPI changes | `display.rs`, `geometry.rs`, `controller.rs` | unit tests; Win32 compiled only |
@@ -122,7 +122,7 @@ before relying on either.
 * **Phase 4 follow-ups:** multiple GitHub/Google accounts; Microsoft 365
   mail/calendar (Graph API).
 * **Still to do:** run CI on real Windows and install the MSI on Windows 10/11;
-  code signing (Authenticode) of the .exe and MSI; configurable hotkeys;
+  code signing (Authenticode) of the .exe and MSI;
   GPU-renderer profiling on real hardware.
 
 ## Install & release
