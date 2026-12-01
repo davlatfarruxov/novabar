@@ -98,3 +98,17 @@ pub fn attach_parent_console() -> bool {
     // SAFETY: plain Win32 call; failure just means there is no parent console.
     unsafe { AttachConsole(ATTACH_PARENT_PROCESS) }.is_ok()
 }
+
+/// Open a folder in File Explorer.
+pub fn open_folder(path: &std::path::Path) -> std::io::Result<()> {
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let p = wide(&path.to_string_lossy());
+    // SAFETY: valid NUL-terminated strings; returns >32 on success.
+    let r = unsafe { ShellExecuteW(None, windows::core::w!("open"), windows::core::PCWSTR(p.as_ptr()), None, None, SW_SHOWNORMAL) };
+    if r.0 as isize > 32 {
+        Ok(())
+    } else {
+        Err(std::io::Error::other(format!("ShellExecute failed ({})", r.0 as isize)))
+    }
+}

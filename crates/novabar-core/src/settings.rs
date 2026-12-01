@@ -50,6 +50,11 @@ pub struct AppSettings {
     pub hide_on_fullscreen: bool,
     /// Check the publisher's signed update feed (only if the build has one).
     pub check_updates: bool,
+    /// Name of a user theme from the themes folder; overrides `theme`.
+    pub custom_theme: Option<String>,
+    /// Global shortcuts, e.g. "Ctrl+Alt+N" (validated by the platform layer).
+    pub hotkey_expand: String,
+    pub hotkey_visible: String,
     /// Distance from the screen edge in logical pixels.
     pub edge_offset: f32,
 }
@@ -66,6 +71,9 @@ impl Default for AppSettings {
             hide_on_fullscreen: true,
             edge_offset: 8.0,
             check_updates: true,
+            custom_theme: None,
+            hotkey_expand: "Ctrl+Alt+N".into(),
+            hotkey_visible: "Ctrl+Alt+H".into(),
         }
     }
 }
@@ -79,6 +87,16 @@ impl AppSettings {
             self.edge_offset = 8.0;
         }
         self.edge_offset = self.edge_offset.clamp(0.0, 64.0);
+        for h in [&mut self.hotkey_expand, &mut self.hotkey_visible] {
+            if h.len() > 40 {
+                h.truncate(40);
+            }
+        }
+        if let Some(t) = &self.custom_theme {
+            if t.is_empty() || t.chars().count() > 40 {
+                self.custom_theme = None;
+            }
+        }
         self
     }
 }

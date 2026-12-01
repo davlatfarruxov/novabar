@@ -13,6 +13,7 @@ mod integrations;
 mod logging;
 mod platform;
 mod runtime;
+mod themes;
 mod update;
 
 use std::path::PathBuf;
@@ -117,7 +118,7 @@ fn main() -> anyhow::Result<()> {
         .map(|cfg| (cfg, update::updates_dir(&dir)));
     let updates_configured = updates.is_some();
     let runtime = runtime::spawn(registry.clone(), specs, storage.clone(), ui.as_weak(), updates)?;
-    Controller::install(&ui, storage, settings, runtime, registry, updates_configured);
+    Controller::install(&ui, storage, settings, runtime, registry, updates_configured, dir.clone());
 
     ui.show().context("showing dock window")?;
     Controller::attach_native();
@@ -133,8 +134,8 @@ fn main() -> anyhow::Result<()> {
     if std::env::var_os("NOVABAR_START_EXPANDED").is_some() {
         controller::with_controller(|c| c.toggle_expanded());
     }
-    if std::env::var_os("NOVABAR_OPEN_GALLERY").is_some() {
-        controller::with_controller(|c| c.open_gallery());
+    if let Ok(page) = std::env::var("NOVABAR_OPEN_GALLERY") {
+        controller::with_controller(move |c| c.open_gallery_page(if page == "settings" { 1 } else { 0 }));
     }
 
     slint::run_event_loop_until_quit().context("event loop")?;

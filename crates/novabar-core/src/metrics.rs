@@ -126,6 +126,15 @@ pub struct MediaInfo {
     pub can_previous: bool,
 }
 
+/// The connected wireless network.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct WifiInfo {
+    /// Network name; `None` where the OS does not expose it to apps.
+    pub ssid: Option<String>,
+    /// 0..=100 signal quality.
+    pub signal: u8,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct VolumeInfo {
     /// 0..=1 scalar, as shown by the Windows volume flyout.
@@ -158,6 +167,8 @@ pub struct SystemSnapshot {
     /// `Value(None)` = media is supported but nothing is playing.
     pub media: Metric<Option<MediaInfo>>,
     pub volume: Metric<VolumeInfo>,
+    /// `Value(None)` = a Wi-Fi adapter exists but is not connected.
+    pub wifi: Metric<Option<WifiInfo>>,
 }
 
 /// A request from a widget to change the system (executed by the

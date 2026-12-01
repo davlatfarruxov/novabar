@@ -61,9 +61,12 @@ pub fn set_autostart(_enabled: bool) -> std::io::Result<()> {
     Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "autostart is Windows-only"))
 }
 
-pub fn hotkey_hint() -> &'static str {
-    "Click to pin / unpin"
+/// Best effort: ask the desktop to open the folder.
+pub fn open_folder(path: &std::path::Path) -> std::io::Result<()> {
+    std::process::Command::new("xdg-open").arg(path).spawn().map(|_| ())
 }
+
+pub const IS_WINDOWS: bool = false;
 
 // ---- secrets (development fallback) -------------------------------------
 //

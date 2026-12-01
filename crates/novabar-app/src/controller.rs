@@ -53,6 +53,10 @@ pub struct Controller {
     drag: Option<(usize, usize)>,
     registry: Arc<WidgetRegistry>,
     updates_configured: bool,
+    data_dir: std::path::PathBuf,
+    custom_themes: Vec<Theme>,
+    /// Problem with the configured shortcuts, shown on the Settings page.
+    hotkey_status: String,
     /// Verified installer waiting to be applied: (version, path).
     update_ready: Option<(String, std::path::PathBuf)>,
     gallery: Option<GalleryWindow>,
@@ -101,7 +105,9 @@ impl Controller {
         runtime: RuntimeHandle,
         registry: Arc<WidgetRegistry>,
         updates_configured: bool,
+        data_dir: std::path::PathBuf,
     ) {
+        let custom_themes = crate::themes::load(&crate::themes::themes_dir(&data_dir));
         let ctrl = Controller {
             ui: ui.as_weak(),
             storage,
@@ -120,6 +126,9 @@ impl Controller {
             drag: None,
             registry,
             updates_configured,
+            data_dir,
+            custom_themes,
+            hotkey_status: String::new(),
             update_ready: None,
             gallery: None,
             gallery_state: GalleryState::default(),
@@ -128,7 +137,11 @@ impl Controller {
         };
         CONTROLLER.with(|c| *c.borrow_mut() = Some(Rc::new(RefCell::new(ctrl))));
 
-        ui.set_hint(platform::hotkey_hint().into());
+        CONTROLLER.with(|c| {
+            if let Some(c) = c.borrow().as_ref() {
+                c.borrow().update_hint(ui);
+            }
+        });
         ui.on_toggle_expanded(|| with_controller(|c| c.on_click()));
         ui.on_hover_changed(|inside| with_controller(move |c| c.on_hover(inside)));
         ui.on_widget_activated(|row| with_controller(move |c| c.activate(row)));
@@ -423,6 +436,22 @@ impl Controller {
 
     // ---- appearance -----------------------------------------------------
 
+    /// The theme to show: a selected custom theme if it still exists,
+    /// otherwise the built-in theme for the light/dark mode.
+    fn resolve_theme(&self) -> Theme {
+        if let Some(name) = &self.settings.custom_theme {
+            if let Some(t) = self.custom_themes.iter().find(|t| &t.name == name) {
+                return t.clone();
+            }
+        }
+        Theme::for_dark_mode(self.resolve_dark())
+    }
+
+    fn update_hint(&self, ui: &DockWindow) {
+        let hint = if platform::IS_WINDOWS { self.settings.hotkey_expand.clone() } else { "Click to pin / unpin".into() };
+        ui.set_hint(hint.into());
+    }
+
     fn resolve_dark(&self) -> bool {
         match self.settings.theme {
             ThemeMode::System => platform::system_prefers_dark(),
@@ -433,8 +462,8 @@ impl Controller {
 
     pub fn apply_theme(&mut self) {
         let Some(ui) = self.ui.upgrade() else { return };
-        let dark = self.resolve_dark();
-        let theme = Theme::for_dark_mode(dark);
+        let theme = self.resolve_theme();
+        let dark = theme.dark;
         novabar_ui::apply_theme(&ui, &theme);
         if let Some(g) = &self.gallery {
             novabar_ui::apply_gallery_theme(g, &theme);
@@ -468,6 +497,18 @@ impl Controller {
         self.sync_menu();
     }
 
+    // ---- notifications --------------------------------------------------------
+
+    /// Show a widget's alert (timer finished, Pomodoro phase change).
+    pub fn notify(&self, title: &str, body: &str) {
+        #[cfg(windows)]
+        if let Some(shell) = &self.shell {
+            shell.notify(title, body);
+            return;
+        }
+        tracing::info!(%title, %body, "notification (no notification surface on this platform)");
+    }
+
     // ---- updates -----------------------------------------------------------
 
     pub fn on_update_ready(&mut self, version: String, path: std::path::PathBuf) {
@@ -487,7 +528,182 @@ impl Controller {
         }
     }
 
+    // ---- settings page ------------------------------------------------------
+
+    fn reload_themes(&mut self) {
+        self.custom_themes = crate::themes::load(&crate::themes::themes_dir(&self.data_dir));
+    }
+
+    fn settings_data(&self) -> novabar_ui::SettingsData {
+        let mut options: Vec<novabar_ui::slint::SharedString> = vec!["System".into(), "Dark".into(), "Light".into()];
+        options.extend(self.custom_themes.iter().map(|t| t.name.as_str().into()));
+        let custom_index = self
+            .settings
+            .custom_theme
+            .as_ref()
+            .and_then(|n| self.custom_themes.iter().position(|t| &t.name == n))
+            .map(|i| i as i32 + 3);
+        novabar_ui::SettingsData {
+            theme_options: novabar_ui::slint::ModelRc::from(std::rc::Rc::new(novabar_ui::slint::VecModel::from(options))),
+            theme_index: custom_index.unwrap_or(match self.settings.theme {
+                ThemeMode::System => 0,
+                ThemeMode::Dark => 1,
+                ThemeMode::Light => 2,
+            }),
+            material_index: match self.settings.backdrop {
+                Backdrop::Glass => 0,
+                Backdrop::Acrylic => 1,
+                Backdrop::Mica => 2,
+            },
+            edge_index: (self.settings.edge == DockEdge::Bottom) as i32,
+            edge_offset: self.settings.edge_offset,
+            expand_on_hover: self.settings.expand_on_hover,
+            hide_on_fullscreen: self.settings.hide_on_fullscreen,
+            autostart: platform::autostart_enabled(),
+            check_updates: self.settings.check_updates,
+            updates_configured: self.updates_configured,
+            windows: platform::IS_WINDOWS,
+            hotkey_expand: self.settings.hotkey_expand.as_str().into(),
+            hotkey_visible: self.settings.hotkey_visible.as_str().into(),
+            hotkey_status: self.hotkey_status.as_str().into(),
+            version: env!("CARGO_PKG_VERSION").into(),
+            data_dir: self.data_dir.display().to_string().into(),
+            themes_dir: crate::themes::themes_dir(&self.data_dir).display().to_string().into(),
+        }
+    }
+
+    fn refresh_settings_page(&self) {
+        if let Some(g) = &self.gallery {
+            g.set_settings(self.settings_data());
+        }
+    }
+
+    fn setting_choice(&mut self, key: &str, i: i32) {
+        match key {
+            "theme" => {
+                let custom = usize::try_from(i - 3).ok().and_then(|i| self.custom_themes.get(i)).map(|t| t.name.clone());
+                self.settings.custom_theme = custom.clone();
+                if custom.is_none() {
+                    self.settings.theme = match i {
+                        1 => ThemeMode::Dark,
+                        2 => ThemeMode::Light,
+                        _ => ThemeMode::System,
+                    };
+                }
+                self.apply_theme();
+                self.save_settings();
+                self.sync_menu();
+            }
+            "material" => self.set_backdrop(match i {
+                1 => Backdrop::Acrylic,
+                2 => Backdrop::Mica,
+                _ => Backdrop::Glass,
+            }),
+            "edge" => self.set_edge(if i == 1 { DockEdge::Bottom } else { DockEdge::Top }),
+            _ => {}
+        }
+        self.refresh_settings_page();
+    }
+
+    fn setting_toggle(&mut self, key: &str, v: bool) {
+        match key {
+            "expand_on_hover" => self.settings.expand_on_hover = v,
+            "hide_on_fullscreen" => {
+                self.settings.hide_on_fullscreen = v;
+                #[cfg(windows)]
+                if let Some(shell) = &self.shell {
+                    shell.set_fullscreen_watch(v);
+                }
+            }
+            "autostart" => {
+                if let Err(e) = platform::set_autostart(v) {
+                    tracing::warn!(error = %e, "failed to change autostart");
+                }
+                self.sync_menu();
+            }
+            // Takes effect at the next start (the checker starts with the app).
+            "check_updates" => self.settings.check_updates = v,
+            _ => return,
+        }
+        self.save_settings();
+        self.refresh_settings_page();
+    }
+
+    fn setting_number(&mut self, key: &str, v: f32) {
+        if key == "edge_offset" && v.is_finite() {
+            self.settings.edge_offset = v.clamp(0.0, 64.0);
+            self.current_rect = None;
+            self.relayout();
+            self.save_settings();
+        }
+        self.refresh_settings_page();
+    }
+
+    fn setting_hotkey(&mut self, which: &str, text: &str) {
+        let label = match novabar_windows::KeyCombo::parse(text) {
+            Ok(c) => c.label(),
+            Err(e) => {
+                self.hotkey_status = format!("“{}”: {e}", text.trim());
+                self.refresh_settings_page();
+                return;
+            }
+        };
+        let other = if which == "expand" { &self.settings.hotkey_visible } else { &self.settings.hotkey_expand };
+        if other.eq_ignore_ascii_case(&label) {
+            self.hotkey_status = format!("{label} is already used for the other shortcut");
+            self.refresh_settings_page();
+            return;
+        }
+        if which == "expand" {
+            self.settings.hotkey_expand = label;
+        } else {
+            self.settings.hotkey_visible = label;
+        }
+        self.hotkey_status.clear();
+        self.save_settings();
+        if let Some(ui) = self.ui.upgrade() {
+            self.update_hint(&ui);
+        }
+        #[cfg(windows)]
+        if let Some(shell) = &self.shell {
+            shell.set_hotkeys(self.hotkey_bindings());
+        }
+        self.refresh_settings_page();
+    }
+
+    fn open_themes_folder(&mut self) {
+        let dir = crate::themes::themes_dir(&self.data_dir);
+        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| platform::open_folder(&dir)) {
+            tracing::warn!(error = %e, "could not open themes folder");
+        }
+    }
+
+    fn create_theme(&mut self) {
+        let dir = crate::themes::themes_dir(&self.data_dir);
+        match crate::themes::create_from(&dir, &self.resolve_theme()) {
+            Ok(path) => {
+                tracing::info!(file = %path.display(), "theme template created");
+                self.reload_themes();
+                let _ = platform::open_folder(&dir);
+            }
+            Err(e) => tracing::warn!(error = %e, "could not create theme"),
+        }
+        self.refresh_settings_page();
+    }
+
     // ---- widget gallery -------------------------------------------------
+
+    /// Open the Customize window on a page (0 = widgets, 1 = settings).
+    pub fn open_gallery_page(&mut self, page: i32) {
+        self.open_gallery();
+        if let Some(g) = &self.gallery {
+            g.set_page(page);
+        }
+        if page == 1 {
+            self.reload_themes();
+            self.refresh_settings_page();
+        }
+    }
 
     pub fn open_gallery(&mut self) {
         if self.gallery.is_none() {
@@ -501,6 +717,7 @@ impl Controller {
         }
         let Some(g) = &self.gallery else { return };
         self.refresh_catalog();
+        self.refresh_settings_page();
         if let Err(e) = g.show() {
             tracing::error!(error = %e, "could not show gallery window");
             return;
@@ -511,7 +728,21 @@ impl Controller {
     fn create_gallery(&self) -> Result<GalleryWindow, slint::PlatformError> {
         let g = GalleryWindow::new()?;
         g.global::<novabar_ui::GalleryText>().set_secret_store(platform::SECRET_STORE_NAME.into());
-        novabar_ui::apply_gallery_theme(&g, &Theme::for_dark_mode(self.resolve_dark()));
+        novabar_ui::apply_gallery_theme(&g, &self.resolve_theme());
+        g.on_page_changed(|page| {
+            with_controller(move |c| {
+                if page == 1 {
+                    c.reload_themes();
+                    c.refresh_settings_page();
+                }
+            })
+        });
+        g.on_setting_choice(|key, i| with_controller(move |c| c.setting_choice(key.as_str(), i)));
+        g.on_setting_toggle(|key, v| with_controller(move |c| c.setting_toggle(key.as_str(), v)));
+        g.on_setting_number(|key, v| with_controller(move |c| c.setting_number(key.as_str(), v)));
+        g.on_setting_hotkey(|which, text| with_controller(move |c| c.setting_hotkey(which.as_str(), text.as_str())));
+        g.on_open_themes_folder(|| with_controller(|c| c.open_themes_folder()));
+        g.on_create_theme(|| with_controller(|c| c.create_theme()));
         g.on_search_changed(|q| {
             with_controller(move |c| {
                 c.gallery_state.search = q.to_string();
@@ -700,6 +931,19 @@ impl Controller {
         }
     }
 
+    /// Shortcuts from settings; invalid text falls back to the defaults.
+    #[cfg(windows)]
+    fn hotkey_bindings(&self) -> platform::HotkeyBindings {
+        use novabar_windows::KeyCombo;
+        let get = |text: &str, hk: platform::Hotkey| {
+            KeyCombo::parse(text).unwrap_or_else(|_| KeyCombo::parse(hk.default_text()).expect("default shortcut parses"))
+        };
+        [
+            get(&self.settings.hotkey_expand, platform::Hotkey::ToggleExpand),
+            get(&self.settings.hotkey_visible, platform::Hotkey::ToggleVisible),
+        ]
+    }
+
     #[cfg(windows)]
     fn start_shell(&mut self) {
         let Some(native) = &self.native else { return };
@@ -707,6 +951,7 @@ impl Controller {
             native.hwnd(),
             self.settings.hide_on_fullscreen,
             self.menu_state(),
+            self.hotkey_bindings(),
             |event| {
                 // Runs on the shell thread: hop to the UI thread.
                 let _ = slint::invoke_from_event_loop(move || {
@@ -725,6 +970,18 @@ impl Controller {
         use platform::{Hotkey, ShellEvent, TrayCommand};
         tracing::debug!(?event, "shell event");
         match event {
+            ShellEvent::HotkeyRegistered { hotkey, ok } => {
+                let text = match hotkey {
+                    Hotkey::ToggleExpand => &self.settings.hotkey_expand,
+                    Hotkey::ToggleVisible => &self.settings.hotkey_visible,
+                };
+                if !ok {
+                    self.hotkey_status = format!("{text} is already used by another app — pick a different shortcut");
+                } else if self.hotkey_status.contains(text.as_str()) {
+                    self.hotkey_status.clear();
+                }
+                self.refresh_settings_page();
+            }
             ShellEvent::Hotkey(Hotkey::ToggleExpand) | ShellEvent::Tray(TrayCommand::ToggleExpand) => {
                 if !self.user_visible {
                     self.toggle_visible();

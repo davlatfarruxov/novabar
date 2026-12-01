@@ -18,13 +18,13 @@ pub use host::{HostUpdate, WidgetHost, WidgetInstanceSpec};
 pub use integration::{DataError, DataRequest, DataResult};
 pub use metrics::{
     BatteryInfo, DiskInfo, History, IoRate, MediaInfo, MemoryInfo, Metric, NetworkRate,
-    PlaybackState, SystemCommand, SystemSnapshot, VolumeInfo,
+    PlaybackState, SystemCommand, SystemSnapshot, VolumeInfo, WifiInfo,
 };
 pub use registry::{WidgetFactory, WidgetRegistry};
 pub use settings::{AppSettings, Backdrop, DockEdge, ThemeMode};
 pub use theme::{Rgba, Theme};
 pub use widget::{
     ActionOutcome, CalendarDay, CalendarView, ControlButton, ControlsView, ConfigError, ConfigField, ConfigFieldKind, Health,
-    ListItem, ListView, TextView, UpdateContext, UpdateTrigger, Widget, WidgetAction, WidgetBody,
+    ListItem, ListView, Notification, TextView, UpdateContext, UpdateTrigger, Widget, WidgetAction, WidgetBody,
     WidgetCategory, WidgetDescriptor, WidgetSize, WidgetView,
 };

@@ -10,7 +10,7 @@ mod instance;
 mod shell;
 mod system_theme;
 
-pub use autostart::{attach_parent_console, autostart_enabled, installed_dir, set_autostart};
+pub use autostart::{attach_parent_console, autostart_enabled, installed_dir, open_folder, set_autostart};
 pub use credentials::{secret_delete, secret_get, secret_set};
 pub use display::{foreground_is_fullscreen, monitor_of_window, monitors};
 pub use dock_window::{
@@ -18,7 +18,7 @@ pub use dock_window::{
     set_window_rect, BackdropKind,
 };
 pub use instance::SingleInstance;
-pub use shell::{Hotkey, ShellEvent, ShellHandle, TrayCommand, TrayMenuState};
+pub use shell::{Hotkey, HotkeyBindings, ShellEvent, ShellHandle, TrayCommand, TrayMenuState};
 pub use system_theme::system_prefers_dark;
 
 use windows::Win32::Foundation::HWND;

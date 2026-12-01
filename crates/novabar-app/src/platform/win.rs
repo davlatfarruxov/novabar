@@ -6,7 +6,7 @@ use novabar_ui::DockWindow;
 use novabar_windows as nw;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-pub use nw::{Hotkey, ShellEvent, ShellHandle, SingleInstance, TrayCommand, TrayMenuState};
+pub use nw::{Hotkey, HotkeyBindings, ShellEvent, ShellHandle, SingleInstance, TrayCommand, TrayMenuState};
 
 pub struct NativeWindow {
     hwnd: isize,
@@ -79,9 +79,11 @@ pub fn set_autostart(enabled: bool) -> std::io::Result<()> {
     nw::set_autostart(enabled)
 }
 
-pub fn hotkey_hint() -> &'static str {
-    Hotkey::ToggleExpand.label()
+pub fn open_folder(path: &std::path::Path) -> std::io::Result<()> {
+    nw::open_folder(path)
 }
+
+pub const IS_WINDOWS: bool = true;
 
 /// Credentials live in Windows Credential Manager (DPAPI-protected, per user).
 pub fn secret_get(name: &str) -> Option<String> {

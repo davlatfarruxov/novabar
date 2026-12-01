@@ -220,6 +220,14 @@ pub enum WidgetAction {
     SetText(String),
 }
 
+/// A user-facing alert raised by a widget (e.g. a timer finished). Shown as
+/// a Windows notification by the shell; widgets never show UI themselves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notification {
+    pub title: String,
+    pub body: String,
+}
+
 /// What an action changed, so the host knows what to persist or execute.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ActionOutcome {
@@ -349,4 +357,15 @@ pub trait Widget: Send {
 
     /// Receive the result of the last [`Widget::data_request`].
     fn on_data(&mut self, _result: &crate::integration::DataResult) {}
+
+    /// Hand over a pending alert, if any (polled after updates and actions).
+    fn take_notification(&mut self) -> Option<Notification> {
+        None
+    }
+
+    /// True (once) when `state()` changed outside an action, e.g. a timer
+    /// finished or a daily reset happened, so the host persists it.
+    fn take_state_changed(&mut self) -> bool {
+        false
+    }
 }

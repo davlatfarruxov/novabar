@@ -130,7 +130,9 @@ component Button inherits Rectangle {
 
 component Switch inherits Rectangle {
     in property <bool> checked;
+    in property <bool> enabled: true;
     callback toggled(bool);
+    opacity: enabled ? 1 : 0.4;
     width: 34px;
     height: 20px;
     border-radius: 10px;
@@ -141,6 +143,7 @@ component Switch inherits Rectangle {
     accessible-role: checkbox;
     accessible-checked: checked;
     TouchArea {
+        enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => { root.toggled(!root.checked); }
     }
@@ -157,7 +160,9 @@ component Switch inherits Rectangle {
 component Segmented inherits Rectangle {
     in property <[string]> options;
     in property <int> selected;
+    in property <bool> enabled: true;
     callback chosen(int);
+    opacity: enabled ? 1 : 0.4;
     height: 26px;
     width: seg.preferred-width;
     border-radius: 8px;
@@ -172,6 +177,7 @@ component Segmented inherits Rectangle {
             drop-shadow-blur: i == root.selected ? 3px : 0px;
             drop-shadow-color: Palette.shadow.with-alpha(0.25);
             ta := TouchArea {
+                enabled: root.enabled;
                 mouse-cursor: pointer;
                 clicked => { root.chosen(i); }
             }
@@ -495,8 +501,159 @@ component Tile inherits Rectangle {
     }
 }
 
+export struct SettingsData {
+    theme-options: [string],
+    theme-index: int,
+    material-index: int,
+    edge-index: int,
+    edge-offset: float,
+    expand-on-hover: bool,
+    hide-on-fullscreen: bool,
+    autostart: bool,
+    check-updates: bool,
+    updates-configured: bool,
+    windows: bool,
+    hotkey-expand: string,
+    hotkey-visible: string,
+    hotkey-status: string,
+    version: string,
+    data-dir: string,
+    themes-dir: string,
+}
+
+component Section inherits VerticalLayout {
+    in property <string> title;
+    in property <string> note;
+    spacing: 6px;
+    padding-top: 10px;
+    Text {
+        text: root.title;
+        font-size: 14px;
+        font-weight: 700;
+        color: Palette.text;
+    }
+    if root.note != "": Text {
+        text: root.note;
+        font-size: 11px;
+        color: Palette.text-muted;
+        wrap: word-wrap;
+    }
+    Rectangle {
+        border-radius: 12px;
+        background: Palette.surface-raised;
+        border-width: 1px;
+        border-color: Palette.border;
+        height: body.preferred-height;
+        body := VerticalLayout {
+            padding: 12px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            spacing: 2px;
+            @children
+        }
+    }
+}
+
+component SettingsPage inherits Flickable {
+    in property <SettingsData> data;
+    callback choice(string, int);
+    callback toggle(string, bool);
+    callback number(string, float);
+    callback hotkey(string, string);
+    callback open-themes();
+    callback create-theme();
+    property <string> win-only: data.windows ? "" : "Windows only (not available in this preview)";
+    content-height: max(self.height, col.preferred-height);
+    col := VerticalLayout {
+        width: min(parent.width, 600px);
+        alignment: start;
+        spacing: 6px;
+        padding-bottom: 16px;
+        Section {
+            title: "Appearance";
+            SettingRow {
+                label: "Theme";
+                Segmented { options: data.theme-options; selected: data.theme-index; chosen(i) => { root.choice("theme", i); } }
+            }
+            SettingRow {
+                label: "Material";
+                Segmented {
+                    options: ["Glass", "Acrylic", "Mica"];
+                    selected: data.material-index;
+                    enabled: data.windows;
+                    chosen(i) => { root.choice("material", i); }
+                }
+            }
+            SettingRow {
+                label: "Position";
+                Segmented { options: ["Top", "Bottom"]; selected: data.edge-index; chosen(i) => { root.choice("edge", i); } }
+            }
+            SettingRow {
+                label: "Distance from screen edge (px)";
+                Stepper { width: 110px; value: data.edge-offset; lo: 0; hi: 64; step: 2; changed-to(v) => { root.number("edge_offset", v); } }
+            }
+        }
+        Section {
+            title: "Behaviour";
+            note: root.win-only != "" ? "Fullscreen hiding, sign-in launch and updates are Windows features." : "";
+            SettingRow {
+                label: "Expand when the pointer rests on the dock";
+                Switch { checked: data.expand-on-hover; y: (parent.height - self.height) / 2; toggled(v) => { root.toggle("expand_on_hover", v); } }
+            }
+            SettingRow {
+                label: "Hide while a fullscreen app is focused";
+                Switch { checked: data.hide-on-fullscreen; enabled: data.windows; y: (parent.height - self.height) / 2; toggled(v) => { root.toggle("hide_on_fullscreen", v); } }
+            }
+            SettingRow {
+                label: "Launch at sign-in";
+                Switch { checked: data.autostart; enabled: data.windows; y: (parent.height - self.height) / 2; toggled(v) => { root.toggle("autostart", v); } }
+            }
+            SettingRow {
+                label: data.updates-configured ? "Check for updates (signed, daily; applies after restart)" : "Check for updates (not available in this build)";
+                Switch { checked: data.check-updates; enabled: data.updates-configured; y: (parent.height - self.height) / 2; toggled(v) => { root.toggle("check_updates", v); } }
+            }
+        }
+        Section {
+            title: "Keyboard shortcuts";
+            note: data.windows ? "Use Ctrl, Alt or Win with a letter, digit, F-key or Space, e.g. Ctrl+Alt+N. Press Enter to apply." : root.win-only;
+            VerticalLayout {
+                spacing: 4px;
+                Text { text: "Expand / collapse"; font-size: 12px; color: Palette.text-muted; }
+                Field { value: data.hotkey-expand; placeholder: "Ctrl+Alt+N"; committed(v) => { root.hotkey("expand", v); } }
+                Text { text: "Show / hide the dock"; font-size: 12px; color: Palette.text-muted; }
+                Field { value: data.hotkey-visible; placeholder: "Ctrl+Alt+H"; committed(v) => { root.hotkey("visible", v); } }
+                if data.hotkey-status != "": Text {
+                    text: data.hotkey-status;
+                    font-size: 11px;
+                    color: Palette.warning;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        Section {
+            title: "Custom themes";
+            note: "Themes are JSON files in your themes folder (colors as #RRGGBBAA). Create one from the current theme, edit it, then pick it above.";
+            HorizontalLayout {
+                spacing: 8px;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                alignment: start;
+                Button { label: "Create theme from current"; primary: true; clicked => { root.create-theme(); } }
+                Button { label: "Open themes folder"; clicked => { root.open-themes(); } }
+            }
+            Text { text: data.themes-dir; font-size: 11px; color: Palette.text-muted; wrap: word-wrap; }
+        }
+        Section {
+            title: "About";
+            Text { text: "NovaBar " + data.version; font-size: 12px; color: Palette.text; }
+            Text { text: "Data: " + data.data-dir; font-size: 11px; color: Palette.text-muted; wrap: word-wrap; }
+            Text { text: "No telemetry. Integrations contact only the services you add."; font-size: 11px; color: Palette.text-muted; wrap: word-wrap; }
+        }
+    }
+}
+
 export component GalleryWindow inherits Window {
-    title: "NovaBar · Widgets";
+    title: "NovaBar · Customize";
     preferred-width: 1080px;
     preferred-height: 700px;
     min-width: 760px;
@@ -511,7 +668,16 @@ export component GalleryWindow inherits Window {
     in property <string> status;
     in property <bool> can-add: true;
     in-out property <string> search;
+    in-out property <int> page: 0;
+    in property <SettingsData> settings;
 
+    callback page-changed(int);
+    callback setting-choice(string, int);
+    callback setting-toggle(string, bool);
+    callback setting-number(string, float);
+    callback setting-hotkey(string, string);
+    callback open-themes-folder();
+    callback create-theme();
     callback search-changed(string);
     callback category-selected(int);
     callback add-widget(string);
@@ -537,19 +703,32 @@ export component GalleryWindow inherits Window {
                 VerticalLayout {
                     spacing: 2px;
                     Text {
-                        text: "Widget gallery";
+                        text: root.page == 0 ? "Widget gallery" : "Settings";
                         font-size: 22px;
                         font-weight: 700;
                         color: Palette.text;
                     }
                     Text {
-                        text: "Pick widgets for your dock. Previews show live data.";
+                        text: root.page == 0 ? "Pick widgets for your dock. Previews show live data." : "How the dock looks and behaves.";
                         font-size: 12px;
                         color: Palette.text-muted;
                     }
                 }
+                Pill {
+                    label: "Widgets";
+                    selected: root.page == 0;
+                    y: (parent.height - self.height) / 2;
+                    clicked => { root.page = 0; root.page-changed(0); }
+                }
+                Pill {
+                    label: "Settings";
+                    selected: root.page == 1;
+                    y: (parent.height - self.height) / 2;
+                    clicked => { root.page = 1; root.page-changed(1); }
+                }
                 Rectangle { horizontal-stretch: 1; }
                 Rectangle {
+                    visible: root.page == 0;
                     width: 260px;
                     height: 34px;
                     y: (parent.height - self.height) / 2;
@@ -592,7 +771,7 @@ export component GalleryWindow inherits Window {
                 }
             }
 
-            HorizontalLayout {
+            if root.page == 0: HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
                 for c in root.categories: Pill {
@@ -612,7 +791,18 @@ export component GalleryWindow inherits Window {
                 color: Palette.warning;
             }
 
-            grid-flick := Flickable {
+            if root.page == 1: SettingsPage {
+                vertical-stretch: 1;
+                data: root.settings;
+                choice(k, i) => { root.setting-choice(k, i); }
+                toggle(k, v) => { root.setting-toggle(k, v); }
+                number(k, v) => { root.setting-number(k, v); }
+                hotkey(k, v) => { root.setting-hotkey(k, v); }
+                open-themes => { root.open-themes-folder(); }
+                create-theme => { root.create-theme(); }
+            }
+
+            if root.page == 0: grid-flick := Flickable {
                 vertical-stretch: 1;
                 property <length> tile-w: 260px;
                 property <length> tile-h: Metrics.card-height + 128px;

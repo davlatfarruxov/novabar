@@ -15,6 +15,7 @@ mod media_name;
 mod platform;
 mod power;
 mod sensors;
+mod wifi;
 #[cfg(windows)]
 mod win;
 
@@ -52,6 +53,9 @@ pub struct Sampler {
     /// Slow-cadence values carried between ticks.
     cpu_temp: Metric<f32>,
     disk: Metric<DiskInfo>,
+    wifi: Metric<Option<novabar_core::WifiInfo>>,
+    #[cfg(windows)]
+    wlan: wifi::Wlan,
 }
 
 impl Default for Sampler {
@@ -88,6 +92,9 @@ impl Sampler {
             cpu_brand,
             cpu_temp: Metric::Pending,
             disk: Metric::Pending,
+            wifi: Metric::Pending,
+            #[cfg(windows)]
+            wlan: wifi::Wlan::open(),
         }
     }
 
@@ -176,6 +183,9 @@ impl Sampler {
             };
         }
 
+        if tick % TEMPS_EVERY == 0 {
+            self.wifi = self.sample_wifi();
+        }
         let gpu = self.platform.gpu();
         SystemSnapshot {
             sequence: self.sequence,
@@ -194,7 +204,17 @@ impl Sampler {
             battery: power::battery(),
             media: self.platform.media(),
             volume: self.platform.volume(),
+            wifi: self.wifi.clone(),
         }
+    }
+
+    fn sample_wifi(&self) -> Metric<Option<novabar_core::WifiInfo>> {
+        #[cfg(windows)]
+        return self.wlan.sample();
+        #[cfg(target_os = "linux")]
+        return wifi::sample_linux(std::path::Path::new("/"));
+        #[allow(unreachable_code)]
+        Metric::Unsupported
     }
 
     /// Re-read only media and volume (cheap), for quick command feedback.

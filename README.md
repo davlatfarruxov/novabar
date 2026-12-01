@@ -79,6 +79,14 @@ choice, threading, widget contract, window management).
 | CLI: `--version`, `--help`, `--diagnose` (no secret values), exit code 2 on bad args | `cli.rs` | run |
 | CI: clippy ×2 targets, tests, Linux smoke, MSI artifact; **Windows job runs Win32 integration tests + smoke launch on real Windows** | `.github/workflows/ci.yml` | Linux steps run locally; workflow itself not yet run |
 | Soak test: 6 min, 60 expand/collapse cycles, HTTP + git polling every 15 s | — | RSS flat (175–200 MB), threads/fds constant, 0 errors |
+| **Completion pass** | | |
+| Pomodoro (focus/short/long, rounds, auto-start, sessions today), Countdown (+1 min, label), Stopwatch — wall-clock engines that survive restarts | `timer.rs`, `timers.rs` | unit tests with an injected clock; live: countdown finished + notified, stopwatch kept running across a restart |
+| Daily Goals (≤10, reset each day, streak + best) | `goals.rs` | unit tests (streaks, gaps, limits); live in the dock |
+| Widget notifications → Windows toast via the tray icon (respects quiet hours) | `widget.rs` (`take_notification`), `shell.rs` (`notify`) | raised and routed live; Windows display compiled only |
+| Wi-Fi: network name + signal (WlanAPI); Linux `/proc/net/wireless` | `wifi.rs` (monitoring + widget) | parser and fixture tests; WlanAPI compiled only |
+| Settings page in Customize: theme, material, position, edge distance, behaviour switches, shortcuts, custom themes, about | `gallery.slint`, `controller.rs` | live (screenshots) |
+| Custom themes: JSON files in the themes folder, "Create theme from current", validated and size-capped | `themes.rs` | unit tests; live: custom theme applied to dock + window and persisted |
+| Configurable global shortcuts with validation, duplicate check and "taken by another app" feedback; live re-registration | `KeyCombo`, `shell.rs` | parser tests; invalid shortcut rejected live; Win32 re-registration compiled only |
 
 **"Compiled only"** means the Win32 code type-checks and links against the
 real Windows API (MinGW cross-build) but has not been executed: the
@@ -87,10 +95,12 @@ relying on those rows.
 
 ### Not yet implemented (roadmap)
 
-* **Phase 2 follow-ups:** Pomodoro, Stopwatch, Countdown, Daily Goals
-  (Productivity widgets not in the Phase 2 scope); calendar events need an
-  account integration (Phase 4); dynamic (out-of-process/WASM) plugins.
-* **Phase 3 follow-ups:** Wi-Fi and brightness widgets; album art; GPU
+* **Remaining from the original brief:** Brightness widget (laptop panels need
+  WMI, external monitors DDC/CI); Gmail and Calendar Events (need OAuth);
+  Spotify Web API (playback control already works via Now Playing); dynamic
+  (out-of-process/WASM) plugins. VS Code status and consumer AI app usage have
+  no official API and are deliberately not built.
+* **Phase 3 follow-ups:** album art; GPU
   temperature for AMD/Intel on Windows (needs vendor SDKs: ADLX / IGCL); Linux
   media (MPRIS over D-Bus) and volume (PipeWire/PulseAudio).
 * **Not built, by design:** Claude.ai, ChatGPT and Gemini *consumer app* usage and

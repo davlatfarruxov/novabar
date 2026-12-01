@@ -14,16 +14,20 @@ pub mod deployment;
 pub mod disk;
 pub mod git;
 pub mod github;
+pub mod goals;
 pub mod gpu;
 pub mod media;
 pub mod memory;
 pub mod network;
 pub mod notes;
 pub mod temperature;
+mod timer;
+pub mod timers;
 pub mod todo;
 pub mod uptime;
 pub mod volume;
 pub mod weather;
+pub mod wifi;
 
 use novabar_core::{registry::RegistryError, WidgetInstanceSpec, WidgetRegistry, WidgetSize};
 
@@ -52,6 +56,11 @@ pub fn register_builtin(registry: &mut WidgetRegistry) -> Result<(), RegistryErr
     registry.register(ai::ANTHROPIC_FACTORY)?;
     registry.register(ai::OPENAI_FACTORY)?;
     registry.register(ai::DEEPSEEK_FACTORY)?;
+    registry.register(timers::POMODORO_FACTORY)?;
+    registry.register(timers::STOPWATCH_FACTORY)?;
+    registry.register(timers::COUNTDOWN_FACTORY)?;
+    registry.register(goals::FACTORY)?;
+    registry.register(wifi::FACTORY)?;
     Ok(())
 }
 
@@ -233,7 +242,7 @@ mod tests {
         for spec in default_layout() {
             assert!(r.create(&spec.kind, &spec.config).is_ok(), "{}", spec.kind);
         }
-        assert_eq!(r.catalog().len(), 23);
+        assert_eq!(r.catalog().len(), 28);
     }
 
     #[test]

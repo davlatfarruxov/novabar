@@ -345,6 +345,26 @@ impl WidgetHost {
         Ok(())
     }
 
+    /// Collect alerts raised by any widget (visible or not) since the last call.
+    pub fn drain_notifications(&mut self) -> Vec<crate::widget::Notification> {
+        self.widgets.iter_mut().filter_map(|h| h.widget.take_notification()).collect()
+    }
+
+    /// States that changed outside an action since the last call (e.g. a
+    /// timer finished, a daily reset), for persistence.
+    pub fn take_changed_states(&mut self) -> Vec<(String, serde_json::Value)> {
+        self.widgets
+            .iter_mut()
+            .filter_map(|h| {
+                if h.widget.take_state_changed() {
+                    h.widget.state().map(|s| (h.instance_id.clone(), s))
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
+
     // ---- external data -----------------------------------------------------
 
     /// Data requests of visible widgets, keyed by instance id.

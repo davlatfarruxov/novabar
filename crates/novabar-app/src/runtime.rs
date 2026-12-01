@@ -182,6 +182,19 @@ impl Runtime {
         (Local::now(), self.snapshot.clone())
     }
 
+    /// Forward widget alerts to the UI and persist self-changed state.
+    fn after_updates(&mut self) {
+        for n in self.host.drain_notifications() {
+            tracing::info!(title = %n.title, "widget notification");
+            let _ = slint::invoke_from_event_loop(move || {
+                controller::with_controller(move |c| c.notify(&n.title, &n.body));
+            });
+        }
+        for (id, state) in self.host.take_changed_states() {
+            self.queue_state(id, state);
+        }
+    }
+
     fn push_views(&self, rows: Vec<(usize, WidgetView)>) {
         if !self.paused && !rows.is_empty() {
             push(&self.ui, HostUpdate::Views(rows));
@@ -259,6 +272,7 @@ impl Runtime {
                 if let Some((id, state)) = result.state {
                     self.queue_state(id, state);
                 }
+                self.after_updates();
                 if let Some(cmd) = result.command {
                     tracing::debug!(?cmd, "system command from widget");
                     self.monitor.command(cmd);
@@ -413,6 +427,7 @@ async fn run(
                 let ctx = UpdateContext { now: Local::now(), system: &snap };
                 let rows = rt.host.tick(Instant::now(), &ctx);
                 rt.push_views(rows);
+                rt.after_updates();
             }
             _ = save => rt.flush_state(),
             _ = fetch_due => rt.scheduler.start_due(Instant::now()),

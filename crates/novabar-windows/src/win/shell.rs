@@ -14,10 +14,10 @@ use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT,
+    RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN,
 };
 use windows::Win32::UI::Shell::{
-    Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE,
+    Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_INFO, NIIF_RESPECT_QUIET_TIME, NIM_ADD, NIM_DELETE, NIM_MODIFY,
     NIM_SETVERSION, NIN_SELECT, NOTIFYICONDATAW, NOTIFYICON_VERSION_4,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -35,6 +35,7 @@ use super::{display::foreground_is_fullscreen, hwnd, wide};
 const WM_TRAY: u32 = WM_APP + 1;
 const WM_SET_FS_WATCH: u32 = WM_APP + 2;
 const WM_SHOW_MENU: u32 = WM_APP + 3;
+const WM_REREGISTER_HOTKEYS: u32 = WM_APP + 4;
 const TRAY_ID: u32 = 1;
 /// `NIN_KEYSELECT` = `NIN_SELECT | NINF_KEY` (shellapi.h); not exported by windows-rs.
 const NIN_KEYSELECT: u32 = NIN_SELECT | 0x1;
@@ -59,18 +60,53 @@ impl Hotkey {
         }
     }
 
-    fn binding(self) -> (HOT_KEY_MODIFIERS, u32) {
-        match self {
-            Hotkey::ToggleExpand => (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'N' as u32),
-            Hotkey::ToggleVisible => (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'H' as u32),
-        }
+    fn index(self) -> usize {
+        self.id() as usize - 1
     }
 
-    pub fn label(self) -> &'static str {
+    /// Default shortcut text (used when settings are missing or invalid).
+    pub fn default_text(self) -> &'static str {
         match self {
             Hotkey::ToggleExpand => "Ctrl+Alt+N",
             Hotkey::ToggleVisible => "Ctrl+Alt+H",
         }
+    }
+}
+
+/// The current shortcuts, indexed by `Hotkey::index`.
+pub type HotkeyBindings = [crate::KeyCombo; 2];
+
+fn modifiers(c: &crate::KeyCombo) -> HOT_KEY_MODIFIERS {
+    let mut m = MOD_NOREPEAT;
+    if c.ctrl {
+        m |= MOD_CONTROL;
+    }
+    if c.alt {
+        m |= MOD_ALT;
+    }
+    if c.shift {
+        m |= MOD_SHIFT;
+    }
+    if c.win {
+        m |= MOD_WIN;
+    }
+    m
+}
+
+/// (Re)register both shortcuts; reports each result as a shell event.
+unsafe fn register_hotkeys(h: HWND, bindings: &HotkeyBindings) {
+    for hk in Hotkey::ALL {
+        // SAFETY: hotkeys belong to our own window.
+        unsafe {
+            let _ = UnregisterHotKey(Some(h), hk.id());
+        }
+        let combo = &bindings[hk.index()];
+        // SAFETY: as above.
+        let ok = unsafe { RegisterHotKey(Some(h), hk.id(), modifiers(combo), combo.vk) }.is_ok();
+        if !ok {
+            tracing::warn!(hotkey = %combo.label(), "global hotkey unavailable (in use by another app?)");
+        }
+        emit(ShellEvent::HotkeyRegistered { hotkey: hk, ok });
     }
 }
 
@@ -144,6 +180,8 @@ pub struct TrayMenuState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShellEvent {
     Hotkey(Hotkey),
+    /// Result of registering a shortcut (false = taken by another app).
+    HotkeyRegistered { hotkey: Hotkey, ok: bool },
     Tray(TrayCommand),
     /// Left click on the tray icon.
     TrayActivated,
@@ -158,6 +196,7 @@ struct ShellState {
     on_event: Callback,
     dock: isize,
     menu: Arc<Mutex<TrayMenuState>>,
+    hotkeys: Arc<Mutex<HotkeyBindings>>,
     taskbar_created: u32,
     icon: HICON,
     watch_fullscreen: bool,
@@ -183,6 +222,7 @@ fn emit(e: ShellEvent) {
 pub struct ShellHandle {
     hwnd: isize,
     menu: Arc<Mutex<TrayMenuState>>,
+    hotkeys: Arc<Mutex<HotkeyBindings>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -191,16 +231,20 @@ impl ShellHandle {
         dock_hwnd: isize,
         watch_fullscreen: bool,
         menu_state: TrayMenuState,
+        hotkeys: HotkeyBindings,
         on_event: impl Fn(ShellEvent) + Send + 'static,
     ) -> std::io::Result<Self> {
         let menu = Arc::new(Mutex::new(menu_state));
         let thread_menu = menu.clone();
+        let hotkeys = Arc::new(Mutex::new(hotkeys));
+        let thread_hotkeys = hotkeys.clone();
         let (tx, rx) = mpsc::channel::<Result<isize, String>>();
         let thread = std::thread::Builder::new().name("novabar-shell".into()).spawn(move || {
             let state = ShellState {
                 on_event: Box::new(on_event),
                 dock: dock_hwnd,
                 menu: thread_menu,
+                hotkeys: thread_hotkeys,
                 taskbar_created: 0,
                 icon: HICON::default(),
                 watch_fullscreen,
@@ -209,7 +253,7 @@ impl ShellHandle {
             run_shell_thread(state, tx);
         })?;
         match rx.recv() {
-            Ok(Ok(hwnd)) => Ok(Self { hwnd, menu, thread: Some(thread) }),
+            Ok(Ok(hwnd)) => Ok(Self { hwnd, menu, hotkeys, thread: Some(thread) }),
             Ok(Err(msg)) => {
                 let _ = thread.join();
                 Err(std::io::Error::other(msg))
@@ -221,6 +265,31 @@ impl ShellHandle {
     pub fn set_menu_state(&self, state: TrayMenuState) {
         if let Ok(mut m) = self.menu.lock() {
             *m = state;
+        }
+    }
+
+    /// Replace the global shortcuts; results arrive as `HotkeyRegistered` events.
+    pub fn set_hotkeys(&self, bindings: HotkeyBindings) {
+        if let Ok(mut h) = self.hotkeys.lock() {
+            *h = bindings;
+        }
+        // SAFETY: posting to a window owned by our shell thread.
+        unsafe {
+            let _ = PostMessageW(Some(hwnd(self.hwnd)), WM_REREGISTER_HOTKEYS, WPARAM(0), LPARAM(0));
+        }
+    }
+
+    /// Show a notification from the tray icon. Windows 10/11 present it as a
+    /// toast and honour Focus Assist / quiet hours (NIIF_RESPECT_QUIET_TIME).
+    pub fn notify(&self, title: &str, body: &str) {
+        let mut nid = tray_data(hwnd(self.hwnd));
+        nid.uFlags = NIF_INFO;
+        nid.dwInfoFlags = NIIF_INFO | NIIF_RESPECT_QUIET_TIME;
+        copy_wide(&mut nid.szInfoTitle, title);
+        copy_wide(&mut nid.szInfo, body);
+        // SAFETY: modifies our own icon (hWnd + uID); buffers are NUL-terminated.
+        unsafe {
+            let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
         }
     }
 
@@ -303,11 +372,8 @@ fn run_shell_thread(state: ShellState, ready: mpsc::Sender<Result<isize, String>
         .unwrap_or(false);
 
         add_tray_icon(h, icon);
-        for hk in Hotkey::ALL {
-            let (mods, vk) = hk.binding();
-            if let Err(e) = RegisterHotKey(Some(h), hk.id(), mods, vk) {
-                tracing::warn!(hotkey = hk.label(), error = %e, "global hotkey unavailable (in use by another app?)");
-            }
+        if let Some(b) = with_state(|s| s.hotkeys.lock().map(|b| *b).ok()).flatten() {
+            register_hotkeys(h, &b);
         }
         if watch {
             SetTimer(Some(h), FS_TIMER, FS_POLL_MS, None);
@@ -325,6 +391,17 @@ fn run_shell_thread(state: ShellState, ready: mpsc::Sender<Result<isize, String>
         }
         STATE.with(|s| *s.borrow_mut() = None);
     }
+}
+
+/// Copy `text` into a fixed UTF-16 buffer, truncating and NUL-terminating.
+fn copy_wide(dst: &mut [u16], text: &str) {
+    let max = dst.len().saturating_sub(1);
+    let mut n = 0;
+    for unit in text.encode_utf16().take(max) {
+        dst[n] = unit;
+        n += 1;
+    }
+    dst[n] = 0;
 }
 
 fn tray_data(h: HWND) -> NOTIFYICONDATAW {
@@ -398,9 +475,15 @@ fn create_orb_icon() -> HICON {
 }
 
 unsafe fn show_tray_menu(h: HWND) {
-    let Some(state) = with_state(|s| s.menu.lock().map(|m| *m).unwrap_or_default()) else {
+    let Some((state, keys)) = with_state(|s| {
+        let m = s.menu.lock().map(|m| *m).unwrap_or_default();
+        let k = s.hotkeys.lock().map(|k| [k[0].label(), k[1].label()]).unwrap_or_default();
+        (m, k)
+    }) else {
         return;
     };
+    let expand_label = wide(&format!("{}\t{}", if state.expanded { "Collapse" } else { "Expand" }, keys[0]));
+    let visible_label = wide(&format!("{}\t{}", if state.visible { "Hide dock" } else { "Show dock" }, keys[1]));
     // SAFETY: menu handles are created and destroyed here; strings are static.
     unsafe {
         let Ok(menu) = CreatePopupMenu() else { return };
@@ -413,8 +496,8 @@ unsafe fn show_tray_menu(h: HWND) {
         };
         item(menu, TrayCommand::OpenGallery, w!("Customize widgets…"), false);
         sep(menu);
-        item(menu, TrayCommand::ToggleExpand, if state.expanded { w!("Collapse\tCtrl+Alt+N") } else { w!("Expand\tCtrl+Alt+N") }, false);
-        item(menu, TrayCommand::ToggleVisible, if state.visible { w!("Hide dock\tCtrl+Alt+H") } else { w!("Show dock\tCtrl+Alt+H") }, false);
+        item(menu, TrayCommand::ToggleExpand, PCWSTR(expand_label.as_ptr()), false);
+        item(menu, TrayCommand::ToggleVisible, PCWSTR(visible_label.as_ptr()), false);
         sep(menu);
         item(menu, TrayCommand::EdgeTop, w!("Dock at top"), !state.edge_bottom);
         item(menu, TrayCommand::EdgeBottom, w!("Dock at bottom"), state.edge_bottom);
@@ -472,6 +555,12 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 x if x == WM_CONTEXTMENU => unsafe { show_tray_menu(h) },
                 x if x == NIN_SELECT || x == NIN_KEYSELECT => emit(ShellEvent::TrayActivated),
                 _ => {}
+            }
+            LRESULT(0)
+        }
+        WM_REREGISTER_HOTKEYS => {
+            if let Some(b) = with_state(|s| s.hotkeys.lock().map(|b| *b).ok()).flatten() {
+                unsafe { register_hotkeys(h, &b) };
             }
             LRESULT(0)
         }
