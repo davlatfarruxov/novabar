@@ -29,6 +29,7 @@ jobs:
         run: cargo test --workspace
       - name: Smoke test (Linux dev preview, software renderer)
         run: |
+          cargo build -p novabar-app
           NOVABAR_DATA_DIR=$RUNNER_TEMP/nb NOVABAR_EXIT_AFTER_MS=5000 SLINT_BACKEND=winit-software \
             xvfb-run -a ./target/debug/novabar
           grep -q "NovaBar exited cleanly" $RUNNER_TEMP/nb/logs/novabar.log
