@@ -4,6 +4,8 @@ A native, Rust-only floating dock and widget ecosystem for Windows: a glass
 capsule at the top or bottom of the screen that springs open into live widget
 cards.
 
+**Website:** <https://davlatfarruxov.github.io/novabar/> · **Download:** [latest release](https://github.com/davlatfarruxov/novabar/releases/latest) · License: MIT or Apache-2.0 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE))
+
 * 100 % Rust: Slint UI, `windows-rs` for Win32/DWM, Tokio, SQLite (`rusqlite`),
   `sysinfo`, `tracing`. No web technology.
 * Local-first: no telemetry. NovaBar only goes online for integration widgets you add

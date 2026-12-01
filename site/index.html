@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NovaBar — Free Widget Dock for Windows 10 &amp; 11 (Open Source)</title>
+<meta name="description" content="Free, open-source widget dock for Windows 10 and 11: 32 widgets for CPU, GPU, RAM, weather, to-do, Pomodoro and media in a fast native app. No telemetry.">
+<link rel="canonical" href="https://davlatfarruxov.github.io/novabar/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0b1026">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preload" as="image" href="assets/hero.webp" type="image/webp">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NovaBar">
+<meta property="og:title" content="NovaBar — Free Widget Dock for Windows 10 &amp; 11">
+<meta property="og:description" content="A beautiful, native widget dock for Windows: system monitors, weather, to-do, Pomodoro, media controls and more. Open source, local-first, no telemetry.">
+<meta property="og:url" content="https://davlatfarruxov.github.io/novabar/">
+<meta property="og:image" content="https://davlatfarruxov.github.io/novabar/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The NovaBar dock expanded at the top of a Windows desktop, showing clock, weather, CPU, memory and to-do widgets">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="NovaBar — Free Widget Dock for Windows 10 &amp; 11">
+<meta name="twitter:description" content="Native Rust widget dock for Windows. 32 widgets, 0.16% idle CPU, local-first, open source.">
+<meta name="twitter:image" content="https://davlatfarruxov.github.io/novabar/assets/og.png">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "NovaBar",
+  "description": "A free, open-source widget dock for Windows 10 and 11 with system monitors, productivity widgets, media controls and integrations, written in Rust.",
+  "applicationCategory": "UtilitiesApplication",
+  "applicationSubCategory": "Desktop widgets",
+  "operatingSystem": "Windows 10, Windows 11",
+  "softwareVersion": "0.1.0",
+  "fileSize": "11MB",
+  "downloadUrl": "https://github.com/davlatfarruxov/novabar/releases/latest",
+  "installUrl": "https://github.com/davlatfarruxov/novabar/releases/latest",
+  "url": "https://davlatfarruxov.github.io/novabar/",
+  "image": "https://davlatfarruxov.github.io/novabar/assets/og.png",
+  "screenshot": "https://davlatfarruxov.github.io/novabar/assets/hero.webp",
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "davlatfarruxov", "url": "https://github.com/davlatfarruxov" },
+  "codeRepository": "https://github.com/davlatfarruxov/novabar",
+  "programmingLanguage": "Rust",
+  "featureList": [
+    "Expandable widget dock at the top or bottom of the screen",
+    "CPU, GPU, RAM, disk, network, battery, Wi-Fi and temperature monitors",
+    "Clock, calendar, notes, to-do, Pomodoro, stopwatch, countdown and daily goals",
+    "Now playing, volume and screen brightness controls",
+    "Weather, currency, Gmail, Google Calendar and Spotify",
+    "GitHub, deployment status, uptime and git repository widgets",
+    "Anthropic, OpenAI and DeepSeek API usage",
+    "Sandboxed WebAssembly plugins",
+    "Dark and light themes, Acrylic and Mica materials",
+    "No telemetry; credentials in Windows Credential Manager"
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "Is NovaBar free?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. NovaBar is free and open source under the MIT or Apache-2.0 license. There are no ads, accounts or paid tiers." } },
+    { "@type": "Question", "name": "Which versions of Windows does NovaBar support?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Windows 10 and Windows 11, 64-bit. Acrylic and Mica materials need Windows 11 22H2 or later; older versions use NovaBar's own glass style." } },
+    { "@type": "Question", "name": "Does NovaBar need administrator rights?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. The installer is per-user and installs into your own AppData folder, and the app runs without elevation." } },
+    { "@type": "Question", "name": "Does NovaBar collect data or send telemetry?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. NovaBar has no telemetry. Your widgets and notes are stored in a local database, API keys are kept in Windows Credential Manager, and integrations only contact the services you add." } },
+    { "@type": "Question", "name": "Why does Windows SmartScreen warn about an unknown publisher?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The installer is not code-signed yet. You can verify the download against the SHA-256 checksums published with each release, then choose More info and Run anyway." } },
+    { "@type": "Question", "name": "How much CPU and memory does NovaBar use?",
+      "acceptedAnswer": { "@type": "Answer", "text": "On a Windows CI virtual machine, the release build used 0.16% of one CPU core and about 40 MB of memory while idle with the software renderer. This is measured automatically on every build." } },
+    { "@type": "Question", "name": "Can I create my own widgets?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Widgets can be written as sandboxed WebAssembly plugins using the Rust SDK. Plugins have no file or network access unless their manifest asks for specific hosts." } }
+  ]
+}
+</script>
+
+<style>
+:root{
+  --bg:#0b1026; --bg2:#0f1533; --panel:#151a33cc; --line:#ffffff1a; --line2:#ffffff2e;
+  --text:#f4f5fb; --muted:#a6abc8; --dim:#7d82a3;
+  --accent:#8b7bff; --accent2:#42d9f4; --ok:#5ee0a0;
+  --radius:18px; --max:1160px;
+  --font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Inter",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--font);overflow-x:hidden}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:3px;border-radius:6px}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 20px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--accent);color:#fff;padding:8px 14px;border-radius:10px;z-index:10}
+.skip:focus{left:12px}
+
+/* background glow */
+body::before{content:"";position:fixed;inset:-20vh -20vw auto;height:110vh;z-index:-1;pointer-events:none;
+  background:radial-gradient(40% 50% at 25% 20%,#6d5dfc55,transparent 70%),radial-gradient(35% 45% at 80% 35%,#19c3e640,transparent 70%),radial-gradient(30% 40% at 10% 80%,#c04df930,transparent 70%)}
+
+/* nav */
+header.nav{position:sticky;top:0;z-index:5;backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);background:#0b1026b3;border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:22px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;font-size:18px}
+.brand img{width:28px;height:28px}
+.nav nav{margin-left:auto}
+.nav ul{display:flex;gap:20px;list-style:none;margin:0;padding:0}
+.nav ul a{text-decoration:none;color:var(--muted);font-size:15px}
+.nav ul a:hover{color:var(--text)}
+.btn{display:inline-flex;align-items:center;gap:10px;font-weight:600;text-decoration:none;border-radius:12px;padding:12px 20px;font-size:16px;border:1px solid transparent;transition:transform .15s ease,background .15s ease}
+.btn:hover{transform:translateY(-1px)}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#6f62ff 45%,#3ec7ef);color:#fff;box-shadow:0 10px 30px #6d5dfc55}
+.btn-ghost{background:#ffffff0d;border-color:var(--line2);color:var(--text)}
+.btn-sm{padding:8px 14px;font-size:14px;border-radius:10px}
+.btn svg{width:18px;height:18px;flex:none}
+
+/* hero */
+.hero{padding:72px 0 40px;text-align:center}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);border:1px solid var(--line2);border-radius:999px;padding:6px 14px;background:#ffffff08}
+.eyebrow b{color:var(--ok);font-weight:600}
+h1{font-size:clamp(38px,6.2vw,68px);line-height:1.05;letter-spacing:-.03em;margin:22px auto 18px;max-width:19ch}
+.grad{background:linear-gradient(100deg,#fff 10%,#c9c2ff 45%,#7fe3f7 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:clamp(17px,2.1vw,20px);color:var(--muted);max-width:60ch;margin:0 auto 30px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.meta{margin-top:16px;color:var(--dim);font-size:14px}
+.shot{width:100%;margin:48px auto 0;border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 40px 120px #0008}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:56px 0 8px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;text-align:left}
+.stat b{display:block;font-size:30px;letter-spacing:-.02em}
+.stat span{color:var(--muted);font-size:14px}
+.note{color:var(--dim);font-size:13px;margin:6px 0 0}
+
+/* sections */
+section{padding:72px 0}
+h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.02em;line-height:1.15;margin:0 0 14px}
+.sub{color:var(--muted);max-width:62ch;margin:0 0 34px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px}
+.card h3{margin:14px 0 6px;font-size:19px}
+.card p{margin:0;color:var(--muted);font-size:15.5px}
+.ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#8b7bff33,#42d9f422);border:1px solid var(--line2)}
+.ico svg{width:22px;height:22px;stroke:#d9d4ff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.split{display:grid;grid-template-columns:1.05fr 1fr;gap:44px;align-items:center}
+.split img{border-radius:18px;border:1px solid var(--line)}
+.checks{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.checks li{padding-left:30px;position:relative;color:var(--muted)}
+.checks li strong{color:var(--text);font-weight:600}
+.checks li::before{content:"\2713";position:absolute;left:0;top:2px;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+
+/* widgets */
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.cat h3{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 12px;font-size:18px}
+.cat h3 small{color:var(--dim);font-weight:500;font-size:13px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.tags li{font-size:14px;padding:6px 11px;border-radius:999px;background:#ffffff0b;border:1px solid var(--line);color:#dfe1f2}
+
+/* code */
+pre{margin:0;background:#070a1a;border:1px solid var(--line);border-radius:16px;padding:20px;overflow:auto;font:14px/1.6 ui-monospace,"Cascadia Code",Consolas,monospace;color:#d7dbf5}
+.k{color:#c4b5ff}.s{color:#7fe3f7}.c{color:#6c7299}
+
+/* faq */
+.faq{max-width:820px}
+details{border:1px solid var(--line);border-radius:14px;background:var(--panel);margin-bottom:10px}
+summary{cursor:pointer;list-style:none;padding:18px 52px 18px 20px;font-weight:600;position:relative;font-size:17px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";position:absolute;right:20px;top:14px;font-size:24px;color:var(--muted);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{margin:0;padding:0 20px 18px;color:var(--muted)}
+
+.final{text-align:center;border:1px solid var(--line2);border-radius:28px;padding:56px 24px;background:radial-gradient(70% 120% at 50% 0%,#6d5dfc40,transparent 70%),var(--bg2)}
+footer{border-top:1px solid var(--line);padding:36px 0 48px;color:var(--dim);font-size:14px}
+footer .wrap{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
+footer nav{display:flex;gap:18px;flex-wrap:wrap}
+footer a{color:var(--muted);text-decoration:none}
+footer a:hover{color:var(--text)}
+
+@media (max-width:960px){
+  .grid,.cats{grid-template-columns:1fr 1fr}
+  .split{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}
+  .nav ul{display:none}
+  .nav .btn{margin-left:auto}
+}
+@media (max-width:600px){
+  .grid,.cats{grid-template-columns:1fr}
+  .hero{padding-top:44px}
+  section{padding:52px 0}
+  .stat b{font-size:24px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="NovaBar home"><img src="assets/logo-64.png" alt="" width="28" height="28">NovaBar</a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#widgets">Widgets</a></li>
+        <li><a href="#privacy">Privacy</a></li>
+        <li><a href="#plugins">Plugins</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+    </nav>
+    <a class="btn btn-ghost btn-sm" href="https://github.com/davlatfarruxov/novabar">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.38-3.88-1.38-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
+      GitHub
+    </a>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <span class="eyebrow"><b>v0.1.0</b> Free &amp; open source · Windows 10 &amp; 11</span>
+      <h1 id="hero-title" class="grad">The widget dock Windows was missing</h1>
+      <p class="lead">NovaBar sits quietly at the edge of your screen and opens into live widgets when you need them: system monitors, weather, to-dos, Pomodoro, media and more. Native, fast and private.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/davlatfarruxov/novabar/releases/latest">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.1 10.4 4v7.2H3zm0 13.8 7.4 1.1v-7.1H3zM11.3 3.9 21 2.5v8.7h-9.7zm0 16.2 9.7 1.4v-8.6h-9.7z"/></svg>
+          Download for Windows
+        </a>
+        <a class="btn btn-ghost" href="#features">See what it does</a>
+      </div>
+      <p class="meta">64-bit installer · about 11 MB · no admin rights needed</p>
+      <picture>
+        <img class="shot" src="assets/hero.webp" width="1160" height="470" fetchpriority="high"
+             alt="NovaBar on a Windows desktop: the expanded dock shows clock, Tashkent weather, CPU, memory and to-do cards; below, the compact pill shows the same values in one line">
+      </picture>
+
+      <div class="stats" role="list">
+        <div class="stat" role="listitem"><b>0.16 %</b><span>idle CPU (one core)</span></div>
+        <div class="stat" role="listitem"><b>~40 MB</b><span>memory while idle</span></div>
+        <div class="stat" role="listitem"><b>32</b><span>built-in widgets</span></div>
+        <div class="stat" role="listitem"><b>0</b><span>telemetry or tracking</span></div>
+      </div>
+      <p class="note">CPU and memory measured on every build on a Windows CI virtual machine (release build, software renderer, default widgets).</p>
+    </section>
+  </div>
+
+  <section id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <h2 id="features-title">Everything at a glance, nothing in the way</h2>
+      <p class="sub">A compact pill shows the essentials. Hover, click or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> and it opens into full cards. It never steals focus from the app you're typing in.</p>
+      <div class="grid">
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+          <h3>Native and lightweight</h3>
+          <p>Written in Rust with a GPU-accelerated native UI. No Electron, no browser engine, no background web server.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+          <h3>Feels like Windows</h3>
+          <p>Acrylic and Mica materials, dark and light themes that follow Windows, per-monitor DPI, multiple displays, top or bottom edge.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/></svg></div>
+          <h3>Stays out of the way</h3>
+          <p>Hides automatically while a fullscreen game or video is focused. Not in the taskbar, not in Alt+Tab, always on top.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0z"/><path d="M12 7v5l3 2"/></svg></div>
+          <h3>Real data, never guessed</h3>
+          <p>When a sensor or service isn't available, the card says so instead of showing a fake 0 %. Integrations use official APIs only.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V6z"/></svg></div>
+          <h3>Private by design</h3>
+          <p>No account, no telemetry. Keys live in Windows Credential Manager, and your notes and layout live in a local database.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M10 3H5a2 2 0 0 0-2 2v5h3a2 2 0 1 1 0 4H3v5a2 2 0 0 0 2 2h5v-3a2 2 0 1 1 4 0v3h5a2 2 0 0 0 2-2v-5h-3a2 2 0 1 1 0-4h3V5a2 2 0 0 0-2-2h-5v3a2 2 0 1 1-4 0z"/></svg></div>
+          <h3>Extensible with plugins</h3>
+          <p>Add your own widgets as sandboxed WebAssembly plugins. They can't touch your files or network unless you allow specific hosts.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="compact-title">
+    <div class="wrap split">
+      <div>
+        <h2 id="compact-title">A pill when you're working, cards when you look</h2>
+        <p class="sub">The collapsed dock is one line of live values. Pin it open, drag cards to reorder, resize them, or move the dock to the bottom of the screen.</p>
+        <ul class="checks">
+          <li><strong>Global shortcuts.</strong> Expand with Ctrl+Alt+N, hide with Ctrl+Alt+H, or set your own.</li>
+          <li><strong>Notifications.</strong> Timers and Pomodoro sessions alert you through Windows notifications and respect quiet hours.</li>
+          <li><strong>Launch at sign-in</strong> and remember the display you put it on.</li>
+        </ul>
+      </div>
+      <img src="assets/compact.webp" width="640" height="140" loading="lazy" decoding="async"
+           alt="The collapsed NovaBar pill showing time, weather, CPU, memory and open to-dos">
+    </div>
+  </section>
+
+  <section id="widgets" aria-labelledby="widgets-title">
+    <div class="wrap">
+      <h2 id="widgets-title">32 widgets, ready out of the box</h2>
+      <p class="sub">Add as many as you like from the gallery. Every widget has its own settings, and previews show your live data before you add them.</p>
+      <div class="cats">
+        <div class="card cat">
+          <h3>System <small>10</small></h3>
+          <ul class="tags"><li>CPU usage</li><li>GPU usage</li><li>RAM usage</li><li>CPU temperature</li><li>GPU temperature</li><li>Disk usage</li><li>Network speed</li><li>Battery</li><li>Wi-Fi</li><li>Brightness</li></ul>
+        </div>
+        <div class="card cat">
+          <h3>Productivity <small>8</small></h3>
+          <ul class="tags"><li>Clock</li><li>Calendar</li><li>Notes</li><li>To-do</li><li>Pomodoro</li><li>Stopwatch</li><li>Countdown</li><li>Daily goals</li></ul>
+        </div>
+        <div class="card cat">
+          <h3>Internet <small>4</small></h3>
+          <ul class="tags"><li>Weather</li><li>Currency rates</li><li>Gmail</li><li>Google Calendar events</li></ul>
+        </div>
+        <div class="card cat">
+          <h3>Media <small>3</small></h3>
+          <ul class="tags"><li>Now playing</li><li>Volume</li><li>Spotify</li></ul>
+        </div>
+        <div class="card cat">
+          <h3>Developer <small>4</small></h3>
+          <ul class="tags"><li>GitHub activity</li><li>Deployment status</li><li>Uptime monitor</li><li>Git repository</li></ul>
+        </div>
+        <div class="card cat">
+          <h3>AI <small>3</small></h3>
+          <ul class="tags"><li>Anthropic API usage</li><li>OpenAI API usage</li><li>DeepSeek balance</li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="customize-title">
+    <div class="wrap split">
+      <img src="assets/gallery.webp" width="1400" height="900" loading="lazy" decoding="async"
+           alt="The NovaBar Customize window: a gallery of widget cards with live previews and the list of widgets currently in the dock">
+      <div>
+        <h2 id="customize-title">Make it yours in seconds</h2>
+        <p class="sub">The Customize window shows every widget with a live preview. Add, remove, reorder and configure them, then pick a theme.</p>
+        <ul class="checks">
+          <li><strong>Themes.</strong> Dark, light or follow Windows, plus your own color themes as simple JSON files.</li>
+          <li><strong>Materials.</strong> NovaBar glass, Windows Acrylic or Mica.</li>
+          <li><strong>Accounts.</strong> Connect Gmail, Google Calendar or Spotify with a secure browser sign-in.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <h2 id="privacy-title">Local-first, private, secure</h2>
+      <p class="sub">NovaBar is built so that your data never needs to leave your PC.</p>
+      <div class="grid">
+        <article class="card"><h3>No telemetry</h3><p>NovaBar never phones home. Integrations contact only the services you add.</p></article>
+        <article class="card"><h3>Keys in Credential Manager</h3><p>API keys and sign-ins are stored by Windows, never in config files, the database or logs.</p></article>
+        <article class="card"><h3>No admin rights</h3><p>A per-user installer and a normal user process. Nothing runs elevated.</p></article>
+        <article class="card"><h3>HTTPS only</h3><p>Every integration uses HTTPS with your system's certificate store and strict size limits.</p></article>
+        <article class="card"><h3>OAuth done right</h3><p>Google and Spotify sign-in use PKCE in your own browser, with read-only scopes where possible. NovaBar never sees your password.</p></article>
+        <article class="card"><h3>Verified updates</h3><p>When auto-update is enabled, every package is checked against an Ed25519 signature and a SHA-256 hash before it installs.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="plugins" aria-labelledby="plugins-title">
+    <div class="wrap split">
+      <div>
+        <h2 id="plugins-title">Build your own widget</h2>
+        <p class="sub">Write a widget in Rust, compile it to WebAssembly and drop it in the plugins folder. NovaBar runs it in a sandbox.</p>
+        <ul class="checks">
+          <li><strong>Safe by default.</strong> No files, network, processes or clock access.</li>
+          <li><strong>Explicit permissions.</strong> System readings or HTTPS to listed hosts only, shown to the user.</li>
+          <li><strong>Bounded.</strong> CPU-time and memory limits stop runaway plugins.</li>
+        </ul>
+        <p style="margin-top:22px"><a class="btn btn-ghost btn-sm" href="https://github.com/davlatfarruxov/novabar/blob/main/docs/PLUGINS.md">Read the plugin guide</a></p>
+      </div>
+<pre aria-label="Example plugin code in Rust"><code><span class="k">use</span> novabar_plugin_sdk::*;
+
+<span class="k">struct</span> Hello { now_ms: i64 }
+
+<span class="k">impl</span> Plugin <span class="k">for</span> Hello {
+    <span class="k">fn</span> init(_: &amp;Value, _: Option&lt;&amp;Value&gt;) -&gt; Self {
+        Hello { now_ms: 0 }
+    }
+    <span class="k">fn</span> update(&amp;<span class="k">mut</span> self, ctx: &amp;Update) {
+        self.now_ms = ctx.now_ms;
+    }
+    <span class="k">fn</span> view(&amp;self) -&gt; View {
+        View {
+            title: <span class="s">"Hello"</span>.into(),
+            value: format!(<span class="s">"{}"</span>, self.now_ms / 1000),
+            ..Default::default()
+        }
+    }
+}
+
+export_plugin!(Hello); <span class="c">// cargo xtask plugin ./hello</span></code></pre>
+    </div>
+  </section>
+
+  <section id="faq" aria-labelledby="faq-title">
+    <div class="wrap faq">
+      <h2 id="faq-title">Frequently asked questions</h2>
+      <details><summary>Is NovaBar free?</summary><p>Yes. NovaBar is free and open source under the MIT or Apache-2.0 license. There are no ads, accounts or paid tiers.</p></details>
+      <details><summary>Which versions of Windows does NovaBar support?</summary><p>Windows 10 and Windows 11, 64-bit. Acrylic and Mica materials need Windows 11 22H2 or later; older versions use NovaBar's own glass style.</p></details>
+      <details><summary>Does NovaBar need administrator rights?</summary><p>No. The installer is per-user and installs into your own AppData folder, and the app runs without elevation.</p></details>
+      <details><summary>Does NovaBar collect data or send telemetry?</summary><p>No. NovaBar has no telemetry. Your widgets and notes are stored in a local database, API keys are kept in Windows Credential Manager, and integrations only contact the services you add.</p></details>
+      <details><summary>Why does Windows SmartScreen warn about an unknown publisher?</summary><p>The installer is not code-signed yet. You can verify the download against the SHA-256 checksums published with each release, then choose <em>More info</em> and <em>Run anyway</em>.</p></details>
+      <details><summary>How much CPU and memory does NovaBar use?</summary><p>On a Windows CI virtual machine, the release build used 0.16% of one CPU core and about 40 MB of memory while idle with the software renderer. This is measured automatically on every build.</p></details>
+      <details><summary>Can I create my own widgets?</summary><p>Yes. Widgets can be written as sandboxed WebAssembly plugins using the Rust SDK. Plugins have no file or network access unless their manifest asks for specific hosts.</p></details>
+    </div>
+  </section>
+
+  <section aria-labelledby="final-title">
+    <div class="wrap">
+      <div class="final">
+        <h2 id="final-title">Give your desktop superpowers</h2>
+        <p class="sub" style="margin:0 auto 28px">Free, open source and about 11 MB. Install in seconds, no admin rights needed.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://github.com/davlatfarruxov/novabar/releases/latest">Download NovaBar for Windows</a>
+          <a class="btn btn-ghost" href="https://github.com/davlatfarruxov/novabar">Star on GitHub</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 NovaBar contributors · MIT or Apache-2.0</span>
+    <nav aria-label="Footer">
+      <a href="https://github.com/davlatfarruxov/novabar">Source code</a>
+      <a href="https://github.com/davlatfarruxov/novabar/releases">Releases</a>
+      <a href="https://github.com/davlatfarruxov/novabar/blob/main/docs/ACCOUNTS.md">Connect accounts</a>
+      <a href="https://github.com/davlatfarruxov/novabar/blob/main/docs/PLUGINS.md">Plugins</a>
+      <a href="https://github.com/davlatfarruxov/novabar/issues">Report an issue</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
