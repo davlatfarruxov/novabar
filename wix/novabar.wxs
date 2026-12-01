@@ -39,7 +39,7 @@
     <Icon Id="NovaBarIcon" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="NovaBarIcon" />
     <Property Id="ARPNOMODIFY" Value="1" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/novabar/novabar" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/davlatfarruxov/novabar" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="LocalAppDataFolder">
