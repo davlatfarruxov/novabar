@@ -135,6 +135,24 @@ pub struct WifiInfo {
     pub signal: u8,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BrightnessSource {
+    /// Built-in laptop/tablet panel.
+    #[default]
+    Internal,
+    /// External monitor over DDC/CI.
+    External,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BrightnessInfo {
+    /// 0..=100.
+    pub percent: u8,
+    pub source: BrightnessSource,
+    /// False when the level can be read but not changed (e.g. Linux without a udev rule).
+    pub writable: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct VolumeInfo {
     /// 0..=1 scalar, as shown by the Windows volume flyout.
@@ -169,6 +187,7 @@ pub struct SystemSnapshot {
     pub volume: Metric<VolumeInfo>,
     /// `Value(None)` = a Wi-Fi adapter exists but is not connected.
     pub wifi: Metric<Option<WifiInfo>>,
+    pub brightness: Metric<BrightnessInfo>,
 }
 
 /// A request from a widget to change the system (executed by the
@@ -180,6 +199,8 @@ pub enum SystemCommand {
     MediaPrevious,
     /// Change the master volume by this delta (clamped to 0..=1).
     VolumeStep(f32),
+    /// Change display brightness by this many percentage points.
+    BrightnessStep(i8),
     ToggleMute,
 }
 

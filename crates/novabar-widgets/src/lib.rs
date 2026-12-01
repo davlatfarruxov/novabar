@@ -6,6 +6,7 @@
 
 pub mod ai;
 pub mod battery;
+pub mod brightness;
 pub mod calendar;
 pub mod clock;
 pub mod cpu;
@@ -47,6 +48,7 @@ pub fn register_builtin(registry: &mut WidgetRegistry) -> Result<(), RegistryErr
     registry.register(battery::FACTORY)?;
     registry.register(media::FACTORY)?;
     registry.register(volume::FACTORY)?;
+    registry.register(brightness::FACTORY)?;
     registry.register(weather::FACTORY)?;
     registry.register(currency::FACTORY)?;
     registry.register(github::FACTORY)?;
@@ -242,7 +244,7 @@ mod tests {
         for spec in default_layout() {
             assert!(r.create(&spec.kind, &spec.config).is_ok(), "{}", spec.kind);
         }
-        assert_eq!(r.catalog().len(), 28);
+        assert_eq!(r.catalog().len(), 29);
     }
 
     #[test]

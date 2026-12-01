@@ -84,6 +84,7 @@ choice, threading, widget contract, window management).
 | Daily Goals (≤10, reset each day, streak + best) | `goals.rs` | unit tests (streaks, gaps, limits); live in the dock |
 | Widget notifications → Windows toast via the tray icon (respects quiet hours) | `widget.rs` (`take_notification`), `shell.rs` (`notify`) | raised and routed live; Windows display compiled only |
 | Wi-Fi: network name + signal (WlanAPI); Linux `/proc/net/wireless` | `wifi.rs` (monitoring + widget) | parser and fixture tests; WlanAPI compiled only |
+| Brightness: built-in panel via WMI (`WmiMonitorBrightness` / `WmiSetBrightness`), else external monitor via DDC/CI; Linux `/sys/class/backlight` (shown read-only without write permission) | `brightness.rs` (monitoring + widget) | sysfs fixture test (read, step, never fully off); widget tests; WMI/DDC compiled only. The build VM has no backlight, so live it reads "Not available" |
 | Settings page in Customize: theme, material, position, edge distance, behaviour switches, shortcuts, custom themes, about | `gallery.slint`, `controller.rs` | live (screenshots) |
 | Custom themes: JSON files in the themes folder, "Create theme from current", validated and size-capped | `themes.rs` | unit tests; live: custom theme applied to dock + window and persisted |
 | Configurable global shortcuts with validation, duplicate check and "taken by another app" feedback; live re-registration | `KeyCombo`, `shell.rs` | parser tests; invalid shortcut rejected live; Win32 re-registration compiled only |
@@ -95,8 +96,7 @@ relying on those rows.
 
 ### Not yet implemented (roadmap)
 
-* **Remaining from the original brief:** Brightness widget (laptop panels need
-  WMI, external monitors DDC/CI); Gmail and Calendar Events (need OAuth);
+* **Remaining from the original brief:** Gmail and Calendar Events (need OAuth);
   Spotify Web API (playback control already works via Now Playing); dynamic
   (out-of-process/WASM) plugins. VS Code status and consumer AI app usage have
   no official API and are deliberately not built.

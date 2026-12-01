@@ -26,11 +26,17 @@ mod portable {
     /// PipeWire/PulseAudio backends, which are not implemented yet.
     pub struct Platform {
         nvml: Option<Nvml>,
+        #[cfg(target_os = "linux")]
+        backlight: crate::brightness::Backlight,
     }
 
     impl Platform {
         pub fn new() -> Self {
-            Self { nvml: Nvml::load() }
+            Self {
+                nvml: Nvml::load(),
+                #[cfg(target_os = "linux")]
+                backlight: crate::brightness::Backlight::open(std::path::Path::new("/")),
+            }
         }
 
         pub fn gpu(&mut self) -> GpuReading {
@@ -70,8 +76,19 @@ mod portable {
             Metric::Unsupported
         }
 
-        pub fn execute(&mut self, _cmd: SystemCommand) -> Result<(), String> {
-            Err("media and volume control are not supported on this platform yet".into())
+        pub fn brightness(&mut self) -> Metric<novabar_core::BrightnessInfo> {
+            #[cfg(target_os = "linux")]
+            return self.backlight.sample();
+            #[allow(unreachable_code)]
+            Metric::Unsupported
+        }
+
+        pub fn execute(&mut self, cmd: SystemCommand) -> Result<(), String> {
+            match cmd {
+                #[cfg(target_os = "linux")]
+                SystemCommand::BrightnessStep(d) => self.backlight.step(d),
+                _ => Err("media and volume control are not supported on this platform yet".into()),
+            }
         }
     }
 }

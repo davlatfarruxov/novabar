@@ -10,6 +10,7 @@
 //! (CPU/memory/network/GPU/media every tick, temperatures every 4th, disk
 //! space every 20th).
 
+mod brightness;
 mod gpu;
 mod media_name;
 mod platform;
@@ -54,6 +55,7 @@ pub struct Sampler {
     cpu_temp: Metric<f32>,
     disk: Metric<DiskInfo>,
     wifi: Metric<Option<novabar_core::WifiInfo>>,
+    brightness: Metric<novabar_core::BrightnessInfo>,
     #[cfg(windows)]
     wlan: wifi::Wlan,
 }
@@ -93,6 +95,7 @@ impl Sampler {
             cpu_temp: Metric::Pending,
             disk: Metric::Pending,
             wifi: Metric::Pending,
+            brightness: Metric::Pending,
             #[cfg(windows)]
             wlan: wifi::Wlan::open(),
         }
@@ -185,6 +188,8 @@ impl Sampler {
 
         if tick % TEMPS_EVERY == 0 {
             self.wifi = self.sample_wifi();
+            // DDC/CI reads are slow (tens of ms); sample at the slow cadence.
+            self.brightness = self.platform.brightness();
         }
         let gpu = self.platform.gpu();
         SystemSnapshot {
@@ -205,6 +210,7 @@ impl Sampler {
             media: self.platform.media(),
             volume: self.platform.volume(),
             wifi: self.wifi.clone(),
+            brightness: self.brightness,
         }
     }
 
@@ -221,6 +227,8 @@ impl Sampler {
     fn refresh_controls(&mut self, snap: &mut SystemSnapshot) {
         snap.media = self.platform.media();
         snap.volume = self.platform.volume();
+        self.brightness = self.platform.brightness();
+        snap.brightness = self.brightness;
         self.sequence += 1;
         snap.sequence = self.sequence;
     }

@@ -1,6 +1,7 @@
 //! Windows platform backend for the sampler thread.
 
 mod audio;
+mod brightness;
 mod gpu;
 mod media;
 
@@ -29,6 +30,7 @@ pub struct Platform {
     nvml: Option<Nvml>,
     audio: audio::Audio,
     media: media::Media,
+    brightness: brightness::Brightness,
     _com: ComGuard,
 }
 
@@ -48,6 +50,7 @@ impl Platform {
             nvml: Nvml::load(),
             audio: audio::Audio::new(),
             media: media::Media::new(),
+            brightness: brightness::Brightness::new(),
             _com: ComGuard(com),
         }
     }
@@ -89,6 +92,10 @@ impl Platform {
         self.audio.volume()
     }
 
+    pub fn brightness(&mut self) -> Metric<novabar_core::BrightnessInfo> {
+        self.brightness.sample()
+    }
+
     pub fn execute(&mut self, cmd: SystemCommand) -> Result<(), String> {
         match cmd {
             SystemCommand::MediaPlayPause | SystemCommand::MediaNext | SystemCommand::MediaPrevious => {
@@ -96,6 +103,7 @@ impl Platform {
             }
             SystemCommand::VolumeStep(d) => self.audio.step(d),
             SystemCommand::ToggleMute => self.audio.toggle_mute(),
+            SystemCommand::BrightnessStep(d) => self.brightness.step(d),
         }
     }
 }

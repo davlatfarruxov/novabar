@@ -17,7 +17,7 @@ pub mod widget;
 pub use host::{HostUpdate, WidgetHost, WidgetInstanceSpec};
 pub use integration::{DataError, DataRequest, DataResult};
 pub use metrics::{
-    BatteryInfo, DiskInfo, History, IoRate, MediaInfo, MemoryInfo, Metric, NetworkRate,
+    BatteryInfo, BrightnessInfo, BrightnessSource, DiskInfo, History, IoRate, MediaInfo, MemoryInfo, Metric, NetworkRate,
     PlaybackState, SystemCommand, SystemSnapshot, VolumeInfo, WifiInfo,
 };
 pub use registry::{WidgetFactory, WidgetRegistry};
