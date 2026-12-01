@@ -13,7 +13,7 @@ export struct CategoryData {
 export struct ConfigFieldData {
     key: string,
     label: string,
-    kind: int,           // 0 bool, 1 choice, 2 number
+    kind: int,           // 0 bool, 1 choice, 2 number, 3 text, 4 secret
     bool-value: bool,
     choice-labels: [string],
     choice-values: [string],
@@ -22,6 +22,10 @@ export struct ConfigFieldData {
     min: float,
     max: float,
     step: float,
+    text-value: string,
+    placeholder: string,
+    secret-set: bool,
+    hint: string,
 }
 
 export struct InstanceData {
@@ -43,6 +47,11 @@ export struct CatalogItem {
     icon: string,
     preview: WidgetData,
     in-dock: int,
+}
+
+export global GalleryText {
+    // Where credentials are stored, e.g. "Windows Credential Manager".
+    in property <string> secret-store: "Credential Manager";
 }
 
 global GalleryGlyphs {
@@ -208,6 +217,93 @@ component Stepper inherits HorizontalLayout {
     }
 }
 
+component Field inherits Rectangle {
+    in property <string> value;
+    in property <string> placeholder;
+    in property <bool> password;
+    callback committed(string);
+    height: 28px;
+    border-radius: 7px;
+    background: Palette.track;
+    border-width: 1px;
+    border-color: input.has-focus ? Palette.accent : Palette.border;
+    clip: true;
+    input := TextInput {
+        x: 8px;
+        width: parent.width - 16px;
+        height: 100%;
+        text: root.value;
+        input-type: root.password ? InputType.password : InputType.text;
+        single-line: true;
+        font-size: 12px;
+        color: Palette.text;
+        vertical-alignment: center;
+        accessible-label: root.placeholder;
+        accepted => { root.committed(self.text); }
+        changed has-focus => {
+            if (!self.has-focus && !root.password && self.text != root.value) {
+                root.committed(self.text);
+            }
+        }
+    }
+    if input.text == "": Text {
+        x: 8px;
+        width: parent.width - 16px;
+        height: 100%;
+        overflow: elide;
+        text: root.placeholder;
+        font-size: 12px;
+        color: Palette.text-muted;
+        vertical-alignment: center;
+    }
+    public function clear() {
+        input.text = "";
+    }
+    out property <string> current: input.text;
+}
+
+component SecretEditor inherits VerticalLayout {
+    in property <ConfigFieldData> field;
+    callback save(string);
+    callback remove();
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 6px;
+        Text {
+            text: field.label;
+            font-size: 12px;
+            color: Palette.text-muted;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: field.secret-set ? "Saved in " + GalleryText.secret-store : "Not set";
+            font-size: 11px;
+            color: field.secret-set ? Palette.accent-alt : Palette.warning;
+            vertical-alignment: center;
+        }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        key := Field {
+            horizontal-stretch: 1;
+            password: true;
+            placeholder: field.secret-set ? "Paste a new key to replace" : field.hint;
+            committed(v) => { root.save(v); self.clear(); }
+        }
+        Button {
+            label: "Save";
+            primary: true;
+            enabled: key.current != "";
+            clicked => { root.save(key.current); key.clear(); }
+        }
+        if field.secret-set: Button {
+            label: "Remove";
+            clicked => { root.remove(); }
+        }
+    }
+}
+
 component SettingRow inherits HorizontalLayout {
     in property <string> label;
     min-height: 28px;
@@ -232,6 +328,9 @@ component InstanceRow inherits Rectangle {
     callback set-bool(string, bool);
     callback set-choice(string, string);
     callback set-number(string, float);
+    callback set-text(string, string);
+    callback save-secret(string, string);
+    callback remove-secret(string);
     property <bool> open;
 
     border-radius: 12px;
@@ -292,7 +391,24 @@ component InstanceRow inherits Rectangle {
                     chosen(i) => { root.set-size(i); }
                 }
             }
-            for f in data.fields: SettingRow {
+            for f in data.fields: VerticalLayout {
+              if f.kind == 3: VerticalLayout {
+                spacing: 4px;
+                padding-top: 2px;
+                Text { text: f.label; font-size: 12px; color: Palette.text-muted; }
+                Field {
+                    value: f.text-value;
+                    placeholder: f.placeholder;
+                    committed(v) => { root.set-text(f.key, v); }
+                }
+              }
+              if f.kind == 4: SecretEditor {
+                padding-top: 2px;
+                field: f;
+                save(v) => { root.save-secret(f.key, v); }
+                remove => { root.remove-secret(f.key); }
+              }
+              if f.kind <= 2: SettingRow {
                 label: f.label;
                 if f.kind == 0: Switch {
                     checked: f.bool-value;
@@ -311,6 +427,7 @@ component InstanceRow inherits Rectangle {
                     step: f.step;
                     changed-to(v) => { root.set-number(f.key, v); }
                 }
+            }
             }
             if data.fields.length == 0: Text {
                 text: "No other settings";
@@ -405,6 +522,9 @@ export component GalleryWindow inherits Window {
     callback set-bool(string, string, bool);
     callback set-choice(string, string, string);
     callback set-number(string, string, float);
+    callback set-text(string, string, string);
+    callback save-secret(string, string);
+    callback remove-secret(string);
 
     HorizontalLayout {
         // ---- catalog ----------------------------------------------------
@@ -562,6 +682,9 @@ export component GalleryWindow inherits Window {
                             set-bool(k, v) => { root.set-bool(inst.instance-id, k, v); }
                             set-choice(k, v) => { root.set-choice(inst.instance-id, k, v); }
                             set-number(k, v) => { root.set-number(inst.instance-id, k, v); }
+                            set-text(k, v) => { root.set-text(inst.instance-id, k, v); }
+                            save-secret(k, v) => { root.save-secret(k, v); }
+                            remove-secret(k) => { root.remove-secret(k); }
                         }
                         if root.instances.length == 0: Text {
                             text: "Your dock is empty. Add a widget from the gallery.";

@@ -248,7 +248,7 @@ pub fn category_from_index(i: i32) -> Option<WidgetCategory> {
     usize::try_from(i).ok().and_then(|i| WidgetCategory::ALL.get(i).copied())
 }
 
-fn config_fields(info: &InstanceInfo) -> Vec<ConfigFieldData> {
+fn config_fields(info: &InstanceInfo, secret_set: &dyn Fn(&str) -> bool) -> Vec<ConfigFieldData> {
     info.schema
         .iter()
         .map(|f| {
@@ -273,13 +273,24 @@ fn config_fields(info: &InstanceInfo) -> Vec<ConfigFieldData> {
                     d.max = *max as f32;
                     d.step = *step as f32;
                 }
+                ConfigFieldKind::Text { placeholder, .. } => {
+                    d.kind = 3;
+                    d.text_value = current.and_then(|v| v.as_str()).unwrap_or("").into();
+                    d.placeholder = (*placeholder).into();
+                }
+                ConfigFieldKind::Secret { hint } => {
+                    // Only whether a key exists is shown, never its value.
+                    d.kind = 4;
+                    d.secret_set = secret_set(f.key);
+                    d.hint = (*hint).into();
+                }
             }
             d
         })
         .collect()
 }
 
-pub fn set_instances(g: &GalleryWindow, instances: &[InstanceInfo]) {
+pub fn set_instances(g: &GalleryWindow, instances: &[InstanceInfo], secret_set: &dyn Fn(&str) -> bool) {
     let n = instances.len();
     let rows = instances
         .iter()
@@ -290,7 +301,7 @@ pub fn set_instances(g: &GalleryWindow, instances: &[InstanceInfo]) {
             icon: info.descriptor.icon.into(),
             size: size_index(info.size),
             visible: info.visible,
-            fields: model(config_fields(info)),
+            fields: model(config_fields(info, secret_set)),
             first: i == 0,
             last: i + 1 == n,
         })

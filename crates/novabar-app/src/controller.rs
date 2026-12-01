@@ -66,6 +66,11 @@ struct GalleryState {
     instances: Vec<InstanceInfo>,
 }
 
+/// Whether a credential exists (never reads it into the UI).
+fn secret_exists(name: &str) -> bool {
+    platform::secret_get(name).is_some()
+}
+
 thread_local! {
     static CONTROLLER: RefCell<Option<Rc<RefCell<Controller>>>> = const { RefCell::new(None) };
 }
@@ -463,6 +468,7 @@ impl Controller {
 
     fn create_gallery(&self) -> Result<GalleryWindow, slint::PlatformError> {
         let g = GalleryWindow::new()?;
+        g.global::<novabar_ui::GalleryText>().set_secret_store(platform::SECRET_STORE_NAME.into());
         novabar_ui::apply_gallery_theme(&g, &Theme::for_dark_mode(self.resolve_dark()));
         g.on_search_changed(|q| {
             with_controller(move |c| {
@@ -505,6 +511,21 @@ impl Controller {
                 }
             })
         });
+        g.on_set_text(|id, key, v| {
+            with_controller(move |c| {
+                c.send(Command::Configure {
+                    id: id.to_string(),
+                    key: key.to_string(),
+                    value: serde_json::Value::String(v.to_string()),
+                })
+            })
+        });
+        g.on_save_secret(|name, value| {
+            // `value` is the credential: never log it or keep it beyond this call.
+            let (name, value) = (name.to_string(), value.to_string());
+            with_controller(move |c| c.save_secret(&name, &value));
+        });
+        g.on_remove_secret(|name| with_controller(move |c| c.remove_secret(name.as_ref())));
         g.window().on_close_requested(|| {
             with_controller(|c| c.send(Command::GalleryOpen(false)));
             slint::CloseRequestResponse::HideWindow
@@ -517,11 +538,49 @@ impl Controller {
         if let Some(previews) = data.previews {
             self.gallery_state.previews = previews.into_iter().collect();
         }
-        novabar_ui::set_instances(g, &data.instances);
+        novabar_ui::set_instances(g, &data.instances, &secret_exists);
         g.set_can_add(data.can_add);
         g.set_status(data.error.unwrap_or_default().into());
         self.gallery_state.instances = data.instances;
         self.refresh_catalog();
+    }
+
+    fn save_secret(&mut self, name: &str, value: &str) {
+        let status = if !novabar_integrations::valid_secret_name(name) {
+            "Unknown credential".to_owned()
+        } else {
+            match novabar_integrations::validate_secret_value(value) {
+                Err(why) => format!("Not saved: {why}"),
+                Ok(clean) => match platform::secret_set(name, &clean) {
+                    Ok(()) => {
+                        tracing::info!(credential = name, store = platform::SECRET_STORE_NAME, "credential saved");
+                        self.send(Command::SecretChanged(name.to_owned()));
+                        String::new()
+                    }
+                    Err(e) => format!("Could not save to {}: {e}", platform::SECRET_STORE_NAME),
+                },
+            }
+        };
+        self.refresh_secret_status(status);
+    }
+
+    fn remove_secret(&mut self, name: &str) {
+        let status = match platform::secret_delete(name) {
+            Ok(()) => {
+                tracing::info!(credential = name, "credential removed");
+                self.send(Command::SecretChanged(name.to_owned()));
+                String::new()
+            }
+            Err(e) => format!("Could not remove: {e}"),
+        };
+        self.refresh_secret_status(status);
+    }
+
+    fn refresh_secret_status(&self, status: String) {
+        if let Some(g) = &self.gallery {
+            novabar_ui::set_instances(g, &self.gallery_state.instances, &secret_exists);
+            g.set_status(status.into());
+        }
     }
 
     /// Rebuild the catalog tiles and category pills from the registry,

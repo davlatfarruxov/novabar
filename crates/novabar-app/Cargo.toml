@@ -17,6 +17,7 @@ novabar-monitoring.workspace = true
 novabar-widgets.workspace = true
 novabar-windows.workspace = true
 novabar-ui.workspace = true
+novabar-integrations.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 directories.workspace = true

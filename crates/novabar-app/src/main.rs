@@ -8,6 +8,7 @@
 
 mod controller;
 mod geometry;
+mod integrations;
 mod logging;
 mod platform;
 mod runtime;

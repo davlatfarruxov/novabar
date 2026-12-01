@@ -82,3 +82,18 @@ pub fn set_autostart(enabled: bool) -> std::io::Result<()> {
 pub fn hotkey_hint() -> &'static str {
     Hotkey::ToggleExpand.label()
 }
+
+/// Credentials live in Windows Credential Manager (DPAPI-protected, per user).
+pub fn secret_get(name: &str) -> Option<String> {
+    nw::secret_get(name)
+}
+
+pub fn secret_set(name: &str, value: &str) -> std::io::Result<()> {
+    nw::secret_set(name, value)
+}
+
+pub fn secret_delete(name: &str) -> std::io::Result<()> {
+    nw::secret_delete(name)
+}
+
+pub const SECRET_STORE_NAME: &str = "Windows Credential Manager";

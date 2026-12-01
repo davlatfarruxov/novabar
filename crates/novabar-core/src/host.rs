@@ -323,8 +323,12 @@ impl WidgetHost {
     ) -> Result<(), HostError> {
         let i = self.index_of(id)?;
         let h = &mut self.widgets[i];
-        if !h.widget.config_schema().iter().any(|f| f.key == key) {
-            return Err(ConfigError::Invalid(format!("unknown option `{key}`")).into());
+        match h.widget.config_schema().iter().find(|f| f.key == key) {
+            None => return Err(ConfigError::Invalid(format!("unknown option `{key}`")).into()),
+            Some(f) if matches!(f.kind, crate::widget::ConfigFieldKind::Secret { .. }) => {
+                return Err(ConfigError::Invalid("secrets are stored in the credential vault, not config".into()).into())
+            }
+            Some(_) => {}
         }
         let previous = h.widget.config();
         let mut next = match &previous {
@@ -339,6 +343,31 @@ impl WidgetHost {
         h.widget.update(ctx);
         h.last_view = h.widget.view();
         Ok(())
+    }
+
+    // ---- external data -----------------------------------------------------
+
+    /// Data requests of visible widgets, keyed by instance id.
+    pub fn data_requests(&self) -> Vec<(String, crate::integration::DataRequest)> {
+        self.visible()
+            .filter_map(|h| h.widget.data_request().map(|r| (h.instance_id.clone(), r)))
+            .collect()
+    }
+
+    /// Deliver fetched data to an instance. Returns the changed row, if visible.
+    pub fn deliver(
+        &mut self,
+        instance_id: &str,
+        result: &crate::integration::DataResult,
+    ) -> Option<(usize, WidgetView)> {
+        let (row, h) = self
+            .widgets
+            .iter_mut()
+            .filter(|h| h.visible)
+            .enumerate()
+            .find(|(_, h)| h.instance_id == instance_id)?;
+        h.widget.on_data(result);
+        refresh_view(h).map(|v| (row, v))
     }
 
     // ---- updates ---------------------------------------------------------
@@ -559,6 +588,20 @@ mod tests {
     }
 
     #[test]
+    fn data_requests_and_delivery() {
+        let mut hidden = spec("h", "fetch");
+        hidden.visible = false;
+        let (_, mut host) = setup(&[spec("a", "fetch"), spec("b", "plain"), hidden]);
+        let reqs = host.data_requests();
+        assert_eq!(reqs.len(), 1, "only visible widgets that ask");
+        assert_eq!(reqs[0].0, "a");
+        let changed = host.deliver("a", &Ok(serde_json::json!("hello")));
+        assert_eq!(changed.map(|(row, v)| (row, v.compact)), Some((0, "hello".to_owned())));
+        assert_eq!(host.deliver("a", &Ok(serde_json::json!("hello"))), None, "unchanged view");
+        assert_eq!(host.deliver("zzz", &Ok(serde_json::json!(1))), None);
+    }
+
+    #[test]
     fn configure_field_validates_and_rolls_back() {
         let (_, mut host) = setup(&[spec("a", "one")]);
         let snap = SystemSnapshot::default();
@@ -568,5 +611,6 @@ mod tests {
         assert!(host.configure_field("a", "label", serde_json::json!(5), &ctx).is_err());
         assert_eq!(host.instances()[0].config["label"], "two", "rolled back");
         assert!(host.configure_field("a", "bogus", serde_json::json!(1), &ctx).is_err());
+        assert!(host.configure_field("a", "token", serde_json::json!("sk-x"), &ctx).is_err(), "secrets never go to config");
     }
 }

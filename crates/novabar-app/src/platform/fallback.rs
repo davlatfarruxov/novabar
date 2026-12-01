@@ -64,3 +64,31 @@ pub fn set_autostart(_enabled: bool) -> std::io::Result<()> {
 pub fn hotkey_hint() -> &'static str {
     "Click to pin / unpin"
 }
+
+// ---- secrets (development fallback) -------------------------------------
+//
+// NovaBar's credential store is Windows Credential Manager. On other hosts
+// the dev preview keeps secrets in memory only (lost on exit) and can read
+// `NOVABAR_SECRET_<NAME>` from the environment. Nothing is written to disk.
+
+static SECRETS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, String>>> =
+    std::sync::LazyLock::new(Default::default);
+
+pub fn secret_get(name: &str) -> Option<String> {
+    if let Some(v) = SECRETS.lock().ok().and_then(|m| m.get(name).cloned()) {
+        return Some(v);
+    }
+    std::env::var(format!("NOVABAR_SECRET_{}", name.to_ascii_uppercase())).ok().filter(|v| !v.is_empty())
+}
+
+pub fn secret_set(name: &str, value: &str) -> std::io::Result<()> {
+    SECRETS.lock().map_err(|_| std::io::Error::other("lock poisoned"))?.insert(name.to_owned(), value.to_owned());
+    Ok(())
+}
+
+pub fn secret_delete(name: &str) -> std::io::Result<()> {
+    SECRETS.lock().map_err(|_| std::io::Error::other("lock poisoned"))?.remove(name);
+    Ok(())
+}
+
+pub const SECRET_STORE_NAME: &str = "memory (dev preview)";

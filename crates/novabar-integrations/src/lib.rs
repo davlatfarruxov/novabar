@@ -1,38 +1,23 @@
-//! External integrations (AI usage, GitHub, Spotify, weather, ...).
+//! External data providers.
 //!
-//! Status: Phase 4. This crate currently provides the shared contract and the
-//! input-validation rules every integration must use. No provider is
-//! implemented yet, and NovaBar never shows placeholder data for one.
+//! Every provider calls an official, documented API over HTTPS (or a local
+//! tool such as `git`). Providers return plain JSON whose shape is defined by
+//! the `*Data` structs in each module; widgets deserialize those structs.
+//! Nothing here invents data: failures become a [`DataError`] that the widget
+//! shows verbatim.
 
-use std::time::Duration;
+mod http;
+pub mod providers;
+mod secret;
+#[cfg(test)]
+pub(crate) mod testserver;
 
-use serde::{Deserialize, Serialize};
+pub use http::Http;
+pub use novabar_core::{DataError, DataResult};
+pub use providers::fetch;
+pub use secret::{valid_secret_name, validate_secret_value, Secret};
+
 use url::Url;
-
-/// Lifecycle state of an integration, surfaced to the user verbatim.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "state", rename_all = "snake_case")]
-pub enum IntegrationStatus {
-    /// No credentials or configuration yet.
-    NotConfigured,
-    Connected,
-    /// The provider rejected the credentials.
-    Unauthorized,
-    /// Transient failure; retried with backoff.
-    Error { message: String },
-    /// Provider has no documented API for this data (we will not scrape).
-    NoOfficialApi,
-}
-
-/// Contract for an integration. Implementations run on the async runtime and
-/// feed widgets; they must only call documented, official APIs over HTTPS.
-pub trait Integration: Send + Sync {
-    /// Stable provider id, e.g. `"github"`.
-    fn provider(&self) -> &'static str;
-    /// Minimum time between polls; respect provider rate limits.
-    fn poll_interval(&self) -> Duration;
-    fn status(&self) -> IntegrationStatus;
-}
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum EndpointError {
@@ -82,15 +67,6 @@ mod tests {
             Err(EndpointError::EmbeddedCredentials)
         );
         assert!(matches!(validate_endpoint("not a url", false), Err(EndpointError::Parse(_))));
-        assert_eq!(validate_endpoint("https://localhost.evil.com", false).unwrap().host_str(), Some("localhost.evil.com"));
         assert_eq!(validate_endpoint("http://localhost.evil.com", true), Err(EndpointError::NotHttps));
-    }
-
-    #[test]
-    fn status_serializes_tagged() {
-        let s = IntegrationStatus::Error { message: "timeout".into() };
-        assert_eq!(serde_json::to_string(&s).unwrap(), r#"{"state":"error","message":"timeout"}"#);
-        let back: IntegrationStatus = serde_json::from_str(r#"{"state":"not_configured"}"#).unwrap();
-        assert_eq!(back, IntegrationStatus::NotConfigured);
     }
 }

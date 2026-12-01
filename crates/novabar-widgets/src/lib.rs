@@ -4,11 +4,16 @@
 //! learns about them through [`register_builtin`], so adding a widget never
 //! touches the dock itself.
 
+pub mod ai;
 pub mod battery;
 pub mod calendar;
 pub mod clock;
 pub mod cpu;
+pub mod currency;
+pub mod deployment;
 pub mod disk;
+pub mod git;
+pub mod github;
 pub mod gpu;
 pub mod media;
 pub mod memory;
@@ -16,7 +21,9 @@ pub mod network;
 pub mod notes;
 pub mod temperature;
 pub mod todo;
+pub mod uptime;
 pub mod volume;
+pub mod weather;
 
 use novabar_core::{registry::RegistryError, WidgetInstanceSpec, WidgetRegistry, WidgetSize};
 
@@ -36,6 +43,15 @@ pub fn register_builtin(registry: &mut WidgetRegistry) -> Result<(), RegistryErr
     registry.register(battery::FACTORY)?;
     registry.register(media::FACTORY)?;
     registry.register(volume::FACTORY)?;
+    registry.register(weather::FACTORY)?;
+    registry.register(currency::FACTORY)?;
+    registry.register(github::FACTORY)?;
+    registry.register(deployment::FACTORY)?;
+    registry.register(uptime::FACTORY)?;
+    registry.register(git::FACTORY)?;
+    registry.register(ai::ANTHROPIC_FACTORY)?;
+    registry.register(ai::OPENAI_FACTORY)?;
+    registry.register(ai::DEEPSEEK_FACTORY)?;
     Ok(())
 }
 
@@ -82,6 +98,79 @@ pub(crate) fn unsupported_view(title: &str, why: &str) -> novabar_core::WidgetVi
         detail: why.into(),
         health: novabar_core::Health::Unsupported,
         ..Default::default()
+    }
+}
+
+/// State of a widget's external data.
+///
+/// After a transient failure (offline, rate limited) the last good data is
+/// kept and shown as stale; after a configuration/credential failure it is
+/// dropped, because stale numbers for the wrong account/place would mislead.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Remote<T> {
+    pub data: Option<T>,
+    pub error: Option<novabar_core::DataError>,
+}
+
+impl<T> Default for Remote<T> {
+    fn default() -> Self {
+        Self { data: None, error: None }
+    }
+}
+
+impl<T: serde::de::DeserializeOwned> Remote<T> {
+    pub fn apply(&mut self, result: &novabar_core::DataResult) {
+        match result {
+            Ok(v) => match serde_json::from_value::<T>(v.clone()) {
+                Ok(d) => {
+                    self.data = Some(d);
+                    self.error = None;
+                }
+                Err(e) => self.error = Some(novabar_core::DataError::Invalid(e.to_string())),
+            },
+            Err(e) => {
+                if !e.is_transient() {
+                    self.data = None;
+                }
+                self.error = Some(e.clone());
+            }
+        }
+    }
+
+    /// " · offline" style suffix when showing stale data.
+    pub fn stale_note(&self) -> &'static str {
+        match (&self.data, &self.error) {
+            (Some(_), Some(novabar_core::DataError::RateLimited { .. })) => " · rate limited",
+            (Some(_), Some(_)) => " · offline",
+            _ => "",
+        }
+    }
+
+    /// The card to show when there is no data: waiting or the error.
+    pub fn placeholder(&self, title: &str, waiting: &str) -> novabar_core::WidgetView {
+        use novabar_core::{DataError, Health, WidgetView};
+        match &self.error {
+            None => WidgetView {
+                compact: "…".into(),
+                title: title.into(),
+                value: "…".into(),
+                detail: waiting.into(),
+                health: Health::Pending,
+                ..Default::default()
+            },
+            Some(e) => WidgetView {
+                compact: match e {
+                    DataError::NotConfigured(_) | DataError::MissingSecret(_) => "Set up".into(),
+                    DataError::Unauthorized => "Key?".into(),
+                    _ => "Offline".into(),
+                },
+                title: title.into(),
+                value: "–".into(),
+                detail: e.summary(),
+                health: if matches!(e, DataError::Unauthorized) { Health::Warning } else { Health::Unsupported },
+                ..Default::default()
+            },
+        }
     }
 }
 
@@ -144,7 +233,7 @@ mod tests {
         for spec in default_layout() {
             assert!(r.create(&spec.kind, &spec.config).is_ok(), "{}", spec.kind);
         }
-        assert_eq!(r.catalog().len(), 14);
+        assert_eq!(r.catalog().len(), 23);
     }
 
     #[test]

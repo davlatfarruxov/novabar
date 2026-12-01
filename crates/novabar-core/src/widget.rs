@@ -259,6 +259,11 @@ pub enum ConfigFieldKind {
     /// Stored as the selected option's `value` string.
     Choice(&'static [(&'static str, &'static str)]),
     Number { min: f64, max: f64, step: f64 },
+    /// Free text (validated by the widget's `configure`).
+    Text { placeholder: &'static str, max_len: usize },
+    /// A credential stored in the OS vault under the field's `key` (shared by
+    /// every widget that names the same key). Never part of the config JSON.
+    Secret { hint: &'static str },
 }
 
 /// Data available to a widget during [`Widget::update`].
@@ -336,4 +341,12 @@ pub trait Widget: Send {
     fn on_action(&mut self, _action: &WidgetAction) -> ActionOutcome {
         ActionOutcome::NONE
     }
+
+    /// External data this instance needs, given its current config.
+    fn data_request(&self) -> Option<crate::integration::DataRequest> {
+        None
+    }
+
+    /// Receive the result of the last [`Widget::data_request`].
+    fn on_data(&mut self, _result: &crate::integration::DataResult) {}
 }

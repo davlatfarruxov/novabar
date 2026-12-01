@@ -139,6 +139,19 @@ pub(crate) mod tests {
         fn update(&mut self, _ctx: &UpdateContext<'_>) {
             self.ticks += 1;
         }
+        fn data_request(&self) -> Option<crate::integration::DataRequest> {
+            (self.label == "fetch").then(|| crate::integration::DataRequest {
+                provider: "test",
+                params: serde_json::Value::Null,
+                interval: std::time::Duration::from_secs(60),
+                secret: None,
+            })
+        }
+        fn on_data(&mut self, result: &crate::integration::DataResult) {
+            if let Ok(serde_json::Value::String(s)) = result {
+                self.label = s.clone();
+            }
+        }
         fn view(&self) -> WidgetView {
             WidgetView { compact: self.label.clone(), ..Default::default() }
         }
@@ -154,7 +167,10 @@ pub(crate) mod tests {
             serde_json::json!({ "label": self.label })
         }
         fn config_schema(&self) -> Vec<ConfigField> {
-            vec![ConfigField { key: "label", label: "Label", kind: ConfigFieldKind::Choice(&[("one", "One")]) }]
+            vec![
+                ConfigField { key: "label", label: "Label", kind: ConfigFieldKind::Choice(&[("one", "One")]) },
+                ConfigField { key: "token", label: "Token", kind: ConfigFieldKind::Secret { hint: "" } },
+            ]
         }
         fn on_action(&mut self, action: &WidgetAction) -> ActionOutcome {
             match action {

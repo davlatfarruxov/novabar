@@ -36,10 +36,14 @@ serde_json = "1.0"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi", "std"] }
-tokio = { version = "1.54", default-features = false, features = ["rt", "time", "sync", "macros"] }
+tokio = { version = "1.54", default-features = false, features = ["rt", "time", "sync", "macros", "process", "net", "io-util"] }
 rusqlite = { version = "0.43", features = ["bundled"] }
 sysinfo = { version = "0.40", default-features = false, features = ["system", "network", "component", "disk"] }
 libloading = "0.9"
+# HTTPS: rustls with the `ring` provider (cross-compiles cleanly for windows-gnu)
+# and the OS trust store via rustls-platform-verifier.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "system-proxy", "charset", "json"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 directories = "6.0"
 url = "2.5"
 raw-window-handle = "0.6"
@@ -63,6 +67,7 @@ windows = { version = "0.62", features = [
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",
     "Win32_Security",
+    "Win32_Security_Credentials",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_LibraryLoader",

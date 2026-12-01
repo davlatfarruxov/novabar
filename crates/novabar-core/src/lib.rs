@@ -7,6 +7,7 @@
 
 pub mod format;
 pub mod host;
+pub mod integration;
 pub mod metrics;
 pub mod registry;
 pub mod settings;
@@ -14,6 +15,7 @@ pub mod theme;
 pub mod widget;
 
 pub use host::{HostUpdate, WidgetHost, WidgetInstanceSpec};
+pub use integration::{DataError, DataRequest, DataResult};
 pub use metrics::{
     BatteryInfo, DiskInfo, History, IoRate, MediaInfo, MemoryInfo, Metric, NetworkRate,
     PlaybackState, SystemCommand, SystemSnapshot, VolumeInfo,

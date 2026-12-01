@@ -44,6 +44,8 @@ pub enum Command {
     GalleryOpen(bool),
     /// While paused (dock hidden), widgets still update but nothing is pushed to the UI.
     SetPaused(bool),
+    /// A credential was saved or removed: refetch the integrations using it.
+    SecretChanged(String),
     Shutdown,
 }
 
@@ -82,7 +84,7 @@ pub fn spawn(
 ) -> anyhow::Result<RuntimeHandle> {
     let (tx, rx) = mpsc::unbounded_channel();
     let thread = std::thread::Builder::new().name("novabar-runtime".into()).spawn(move || {
-        let rt = match tokio::runtime::Builder::new_current_thread().enable_time().build() {
+        let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
             Ok(rt) => rt,
             Err(e) => {
                 tracing::error!(error = %e, "failed to start async runtime");
@@ -158,6 +160,7 @@ fn run_job(storage: &Mutex<Storage>, job: PersistJob) {
 
 struct Runtime {
     monitor: novabar_monitoring::Monitor,
+    scheduler: crate::integrations::Scheduler,
     registry: Arc<WidgetRegistry>,
     host: WidgetHost,
     snapshot: Arc<SystemSnapshot>,
@@ -201,7 +204,12 @@ impl Runtime {
 
     /// After add/remove/move/resize/visibility/config: refresh the dock,
     /// persist the layout and update the gallery.
+    fn sync_integrations(&mut self) {
+        self.scheduler.sync(self.host.data_requests(), Instant::now());
+    }
+
     fn structure_changed(&mut self, error: Option<String>) {
+        self.sync_integrations();
         push(&self.ui, HostUpdate::Layout(self.host.layout()));
         let _ = self.persist.send(PersistJob::Layout(self.host.specs()));
         if self.gallery_open {
@@ -238,6 +246,7 @@ impl Runtime {
                     self.push_views(vec![change]);
                 }
                 if result.config_changed {
+                    self.sync_integrations();
                     let _ = self.persist.send(PersistJob::Layout(self.host.specs()));
                     if self.gallery_open {
                         push_gallery(self.gallery_data(false, None));
@@ -305,6 +314,7 @@ impl Runtime {
                     self.preview_deadline = None;
                 }
             }
+            Command::SecretChanged(name) => self.scheduler.secret_changed(&name, Instant::now()),
             Command::SetPaused(p) => {
                 let resumed = self.paused && !p;
                 self.paused = p;
@@ -340,11 +350,13 @@ async fn run(
     };
     let mut snap_rx = monitor.subscribe();
     let (persist_tx, persist_rx) = mpsc::unbounded_channel();
+    let (fetch_tx, mut fetch_rx) = mpsc::unbounded_channel();
     let persister = tokio::spawn(persistence_task(storage.clone(), persist_rx));
 
     let snapshot = snap_rx.borrow().clone();
     let mut rt = Runtime {
         monitor,
+        scheduler: crate::integrations::Scheduler::new(fetch_tx, crate::platform::secret_get),
         registry,
         host: WidgetHost::new(),
         snapshot,
@@ -364,12 +376,15 @@ async fn run(
         }
     }
     push(&rt.ui, HostUpdate::Layout(rt.host.layout()));
+    rt.sync_integrations();
     let mut recorder = HistoryRecorder::default();
 
     loop {
         let tick = sleep_until_opt(rt.host.next_deadline());
         let save = sleep_until_opt(rt.state_deadline);
         let preview = sleep_until_opt(rt.preview_deadline);
+        // No new fetches while the dock is hidden.
+        let fetch_due = sleep_until_opt(if rt.paused { None } else { rt.scheduler.next_deadline() });
         tokio::select! {
             changed = snap_rx.changed() => {
                 if changed.is_err() {
@@ -391,6 +406,14 @@ async fn run(
                 rt.push_views(rows);
             }
             _ = save => rt.flush_state(),
+            _ = fetch_due => rt.scheduler.start_due(Instant::now()),
+            Some(fetched) = fetch_rx.recv() => {
+                if let Some((id, result)) = rt.scheduler.on_result(fetched, Instant::now()) {
+                    if let Some(change) = rt.host.deliver(&id, &result) {
+                        rt.push_views(vec![change]);
+                    }
+                }
+            }
             _ = preview => {
                 if rt.gallery_open {
                     push_gallery(rt.gallery_data(true, None));

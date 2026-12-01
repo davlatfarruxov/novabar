@@ -6,12 +6,13 @@ cards.
 
 * 100 % Rust: Slint UI, `windows-rs` for Win32/DWM, Tokio, SQLite (`rusqlite`),
   `sysinfo`, `tracing`. No web technology.
-* Local-first: no telemetry, no network access in the current build.
+* Local-first: no telemetry. NovaBar only goes online for integration widgets you add
+  (each calls one documented API); with none in your dock it makes no network requests.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design (framework
 choice, threading, widget contract, window management).
 
-## Status: Phase 3 complete
+## Status: Phase 4 complete
 
 ### Implemented
 
@@ -55,6 +56,20 @@ choice, threading, widget contract, window management).
 | Now Playing: Windows media session (GSMTC) title/artist/app, prev/play-pause/next | `win/media.rs`, `media.rs` | widget logic unit-tested; layout checked with design fixture; WinRT compiled only |
 | Volume: default-device master volume, mute, step (Core Audio) | `win/audio.rs`, `volume.rs` | widget logic unit-tested; layout checked with design fixture; COM compiled only |
 | New widgets: GPU, CPU temp, GPU temp, Disk, Battery, Now Playing, Volume (14 total) | `novabar-widgets` | unit tests; all render in the live dock |
+| **Phase 4** | | |
+| Widgets declare `DataRequest`s; async scheduler with backoff, rate-limit handling, stale-result discard, panic containment | `novabar-core/src/integration.rs`, `novabar-app/src/integrations.rs` | unit tests |
+| HTTPS client: rustls + ring + OS trust store, HTTPS-only, 2 MB response cap, no URLs/keys in errors | `novabar-integrations/src/http.rs` | unit tests + live calls |
+| Weather (Open-Meteo, no key) | `providers/weather.rs`, `weather.rs` | mock-server tests + **live** (Berlin) in the running app |
+| Currency (ECB rates via Frankfurter, no key) | `providers/currency.rs`, `currency.rs` | mock-server tests + **live** in the running app |
+| Uptime / localhost / API monitor (≤6 URLs; plain http only for loopback) | `providers/uptime.rs`, `uptime.rs` | tests vs local server + **live** in the running app |
+| Git repository status (local `git`, read-only, no hooks/pager) | `providers/git.rs`, `git.rs` | tests on a real temp repo + **live** on this repo |
+| GitHub notifications + review requests (token) | `providers/github.rs`, `github.rs` | mock-server tests (auth headers, 401, rate limit); not called live (no token) |
+| Deployment status: latest GitHub Actions run (token optional for public repos) | `providers/github.rs`, `deployment.rs` | mock-server tests; not called live |
+| Anthropic API usage: month-to-date cost + tokens (Usage & Cost Analytics API, Admin key) | `providers/ai.rs`, `ai.rs` | mock-server tests to the documented shape; **live** request to api.anthropic.com correctly rejected a fake key (401) |
+| OpenAI API usage: month-to-date cost (Costs API, Admin key) | `providers/ai.rs`, `ai.rs` | mock-server tests only; API docs and host were unreachable from the build VM, so the shape follows OpenAI's published format from memory |
+| DeepSeek balance (API key) | `providers/ai.rs`, `ai.rs` | mock-server tests only (host unreachable from the build VM) |
+| Credentials in Windows Credential Manager; password fields in the gallery; never in config, DB or logs | `credentials.rs`, `gallery.slint`, `controller.rs` | live: fake key saved, refetch triggered, key absent from DB/WAL/log; CredMan compiled only |
+| Text settings fields (city, repo, URLs, path) | `gallery.slint` | live in the gallery |
 
 **"Compiled only"** means the Win32 code type-checks and links against the
 real Windows API (MinGW cross-build) but has not been executed: the
@@ -69,8 +84,13 @@ relying on those rows.
 * **Phase 3 follow-ups:** Wi-Fi and brightness widgets; album art; GPU
   temperature for AMD/Intel on Windows (needs vendor SDKs: ADLX / IGCL); Linux
   media (MPRIS over D-Bus) and volume (PipeWire/PulseAudio).
-* **Phase 4:** AI usage (only providers with official usage APIs), GitHub,
-  Spotify, weather, credentials in Windows Credential Manager.
+* **Not built, by design:** Claude.ai, ChatGPT and Gemini *consumer app* usage and
+  VS Code status have no official API; NovaBar does not scrape web sessions or
+  read other apps' private files. Gemini API spend lives in Google Cloud Billing
+  (a possible future integration).
+* **Phase 4 follow-ups:** Spotify Web API (needs OAuth with a user-registered
+  client ID; playback control already works through Now Playing), Gmail and
+  calendar events (OAuth), multiple GitHub accounts.
 * **Phase 5:** installer (MSIX/WiX), auto-update, embedded `.ico` resource,
   configurable hotkeys, performance profiling on real hardware.
 

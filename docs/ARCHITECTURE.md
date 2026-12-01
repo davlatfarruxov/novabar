@@ -28,7 +28,7 @@ novabar-app ──► novabar-ui ──► novabar-core
      │       ──► novabar-monitoring ──► novabar-core (+ windows on Windows)
      │       ──► novabar-storage ──► novabar-core
      │       ──► novabar-windows (Win32/DWM; empty on other OSes)
-     └ (Phase 4) novabar-integrations
+     └──► novabar-integrations ──► novabar-core (also used by novabar-widgets for data types)
 ```
 
 | Crate | Responsibility |
@@ -39,7 +39,7 @@ novabar-app ──► novabar-ui ──► novabar-core
 | `novabar-storage` | SQLite (bundled), embedded ordered migrations tracked with `PRAGMA user_version`. |
 | `novabar-windows` | Dock window styling, DWM materials, monitors/DPI, fullscreen detection, tray, hotkeys, autostart, single instance. |
 | `novabar-ui` | `.slint` design system and dock component; converts `WidgetView` → Slint model rows. |
-| `novabar-integrations` | Integration contract + HTTPS-only endpoint validation. Providers are Phase 4. |
+| `novabar-integrations` | Data providers (weather, currency, GitHub, uptime, git, Anthropic/OpenAI/DeepSeek), shared HTTPS client, endpoint/secret validation. |
 | `novabar-app` | Composition root: startup, UI-thread controller, background runtime, platform layer. |
 
 ## 3. Threads
@@ -159,7 +159,28 @@ Layout saves upsert rows and delete only the ones that were removed. Opened with
 WAL; every migration runs in its own transaction. A database written by a newer
 version is refused rather than corrupted.
 
-## 8. Monitoring sources
+## 8. Integrations
+
+```
+widget.data_request() ──► Scheduler (runtime thread) ──spawn──► provider (async, HTTPS)
+        ▲                     │  backoff / rate limits / generations      │
+        └── widget.on_data ◄──┴──────────── Fetched { result } ◄──────────┘
+```
+
+* Widgets declare *what* they need (`DataRequest { provider, params,
+  interval, secret }`); they never perform I/O.
+* The scheduler fetches changed requests immediately; after success it waits
+  the widget's interval; transient errors back off exponentially from 30 s
+  (capped at the interval); 429 / GitHub's exhausted-quota 403 wait at least
+  the server's `retry-after`; missing or rejected keys park the request until
+  the user saves a credential. Results for superseded params are discarded
+  (generation counter); a crashed fetch becomes an error rather than a stuck
+  request. No fetches start while the dock is hidden.
+* Widgets keep their last good data through transient failures (marked
+  "offline"), but drop it after auth/config errors so stale figures for the
+  wrong account or city are never shown.
+
+## 9. Monitoring sources
 
 | Metric | Windows | Linux |
 |---|---|---|
@@ -174,12 +195,21 @@ version is refused rather than corrupted.
 
 Every source reports `Unsupported` when unavailable, so nothing is invented.
 
-## 9. Security posture
+## 10. Security posture
 
 * No admin rights: per-user data dir, `HKCU\…\Run` for autostart.
-* No telemetry and no network access in the current build. Logs stay local.
-* Secrets will go to Windows Credential Manager (Phase 4); the schema only has
-  a `credential_ref` column, never a secret column.
+* No telemetry. Network access happens only for integration widgets the user
+  adds, each calling one documented API over HTTPS (plain HTTP only for
+  loopback uptime checks). Logs stay local.
+* Credentials live in Windows Credential Manager (`NovaBar:<name>`, DPAPI,
+  per user). Widgets reference them by *name*; values are read only inside the
+  fetch task, held in a `Secret` type with redacted `Debug`, sent only in
+  headers marked sensitive, and never written to config, SQLite or logs
+  (verified in a live run). The Linux dev preview keeps them in memory only.
+* Input validation: repository names can't contain path segments, URLs can't
+  embed credentials, pasted keys can't contain whitespace/CR/LF (header
+  injection), responses are capped at 2 MB, `git` runs with fsmonitor and pager
+  disabled and no console window.
 * Vendor libraries (NVML) are loaded from their absolute system path, never
   through the DLL search path, to avoid DLL planting.
 * `novabar_integrations::validate_endpoint` enforces HTTPS, rejects
