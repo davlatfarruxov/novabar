@@ -76,6 +76,7 @@ impl Hotkey {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayCommand {
+    OpenGallery,
     ToggleExpand,
     ToggleVisible,
     EdgeTop,
@@ -92,7 +93,8 @@ pub enum TrayCommand {
 }
 
 impl TrayCommand {
-    const ALL: [TrayCommand; 13] = [
+    const ALL: [TrayCommand; 14] = [
+        Self::OpenGallery,
         Self::ToggleExpand,
         Self::ToggleVisible,
         Self::EdgeTop,
@@ -399,6 +401,8 @@ unsafe fn show_tray_menu(h: HWND) {
         let sep = |menu: HMENU| {
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         };
+        item(menu, TrayCommand::OpenGallery, w!("Customize widgets…"), false);
+        sep(menu);
         item(menu, TrayCommand::ToggleExpand, if state.expanded { w!("Collapse\tCtrl+Alt+N") } else { w!("Expand\tCtrl+Alt+N") }, false);
         item(menu, TrayCommand::ToggleVisible, if state.visible { w!("Hide dock\tCtrl+Alt+H") } else { w!("Show dock\tCtrl+Alt+H") }, false);
         sep(menu);

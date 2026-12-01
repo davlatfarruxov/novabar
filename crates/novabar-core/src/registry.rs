@@ -87,7 +87,8 @@ impl WidgetRegistry {
         self.catalog().into_iter().filter(|d| d.category == category).collect()
     }
 
-    /// Case-insensitive search over name, kind and description.
+    /// Case-insensitive search: substring of name, category or kind, or a
+    /// prefix of a word in the description ("cal" finds Calendar, not "local").
     pub fn search(&self, query: &str) -> Vec<&'static WidgetDescriptor> {
         let q = query.trim().to_lowercase();
         if q.is_empty() {
@@ -98,7 +99,11 @@ impl WidgetRegistry {
             .filter(|d| {
                 d.name.to_lowercase().contains(&q)
                     || d.kind.to_lowercase().contains(&q)
-                    || d.description.to_lowercase().contains(&q)
+                    || d.category.label().to_lowercase().contains(&q)
+                    || d.description
+                        .to_lowercase()
+                        .split(|c: char| !c.is_alphanumeric())
+                        .any(|w| w.starts_with(&q))
             })
             .collect()
     }
@@ -148,6 +153,9 @@ pub(crate) mod tests {
         fn config(&self) -> serde_json::Value {
             serde_json::json!({ "label": self.label })
         }
+        fn config_schema(&self) -> Vec<ConfigField> {
+            vec![ConfigField { key: "label", label: "Label", kind: ConfigFieldKind::Choice(&[("one", "One")]) }]
+        }
     }
 
     pub fn factory() -> WidgetFactory {
@@ -161,6 +169,10 @@ pub(crate) mod tests {
         assert_eq!(r.register(factory()), Err(RegistryError::Duplicate("test.dummy".into())));
         assert!(r.contains("test.dummy"));
         assert_eq!(r.search("DUM").len(), 1);
+        assert_eq!(r.search("test").len(), 1, "word prefix in description");
+        assert_eq!(r.search("est").len(), 1, "substring of kind `test.dummy`");
+        assert_eq!(r.search("widge").len(), 1);
+        assert_eq!(r.search("idget").len(), 0, "descriptions match word prefixes only");
         assert_eq!(r.search("nothing").len(), 0);
         assert_eq!(r.by_category(WidgetCategory::System).len(), 0);
 

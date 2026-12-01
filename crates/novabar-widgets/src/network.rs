@@ -60,6 +60,7 @@ impl Widget for Network {
                     progress: None,
                     health: Health::Normal,
                     history: self.raw.iter().map(|v| (v / max) as f32).collect(),
+                    body: novabar_core::WidgetBody::Metric,
                 }
             }
             Metric::Pending => WidgetView {

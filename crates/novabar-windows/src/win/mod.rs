@@ -12,7 +12,8 @@ mod system_theme;
 pub use autostart::{autostart_enabled, set_autostart};
 pub use display::{foreground_is_fullscreen, monitor_of_window, monitors};
 pub use dock_window::{
-    apply_backdrop, apply_dock_style, reassert_topmost, set_visible, set_window_rect, BackdropKind,
+    apply_backdrop, apply_dock_style, reassert_topmost, set_keyboard_focusable, set_visible,
+    set_window_rect, BackdropKind,
 };
 pub use instance::SingleInstance;
 pub use shell::{Hotkey, ShellEvent, ShellHandle, TrayCommand, TrayMenuState};

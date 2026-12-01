@@ -4,10 +4,13 @@
 //! learns about them through [`register_builtin`], so adding a widget never
 //! touches the dock itself.
 
+pub mod calendar;
 pub mod clock;
 pub mod cpu;
 pub mod memory;
 pub mod network;
+pub mod notes;
+pub mod todo;
 
 use novabar_core::{registry::RegistryError, WidgetInstanceSpec, WidgetRegistry, WidgetSize};
 
@@ -17,6 +20,9 @@ pub fn register_builtin(registry: &mut WidgetRegistry) -> Result<(), RegistryErr
     registry.register(cpu::FACTORY)?;
     registry.register(memory::FACTORY)?;
     registry.register(network::FACTORY)?;
+    registry.register(calendar::FACTORY)?;
+    registry.register(notes::FACTORY)?;
+    registry.register(todo::FACTORY)?;
     Ok(())
 }
 
@@ -27,6 +33,7 @@ pub fn default_layout() -> Vec<WidgetInstanceSpec> {
         (cpu::DESCRIPTOR.kind, WidgetSize::Medium),
         (memory::DESCRIPTOR.kind, WidgetSize::Medium),
         (network::DESCRIPTOR.kind, WidgetSize::Medium),
+        (todo::DESCRIPTOR.kind, WidgetSize::Large),
     ]
     .into_iter()
     .enumerate()
@@ -36,6 +43,7 @@ pub fn default_layout() -> Vec<WidgetInstanceSpec> {
         size,
         visible: true,
         config: serde_json::Value::Null,
+        state: None,
     })
     .collect()
 }
@@ -67,6 +75,15 @@ impl Default for Thresholds {
 }
 
 impl Thresholds {
+    pub(crate) fn schema() -> Vec<novabar_core::ConfigField> {
+        use novabar_core::{ConfigField, ConfigFieldKind};
+        let pct = ConfigFieldKind::Number { min: 0.0, max: 100.0, step: 5.0 };
+        vec![
+            ConfigField { key: "warn", label: "Warning at (%)", kind: pct.clone() },
+            ConfigField { key: "critical", label: "Critical at (%)", kind: pct },
+        ]
+    }
+
     pub(crate) fn parse(value: &serde_json::Value) -> Result<Self, novabar_core::ConfigError> {
         let t: Thresholds = serde_json::from_value(value.clone())?;
         let ok = |v: f32| v.is_finite() && (0.0..=100.0).contains(&v);
@@ -90,7 +107,7 @@ mod tests {
         for spec in default_layout() {
             assert!(r.create(&spec.kind, &spec.config).is_ok(), "{}", spec.kind);
         }
-        assert_eq!(r.catalog().len(), 4);
+        assert_eq!(r.catalog().len(), 7);
     }
 
     #[test]

@@ -3,176 +3,9 @@
 // out-properties below, so the OS window always hugs the glass.
 
 import { Palette, Metrics } from "theme.slint";
-export { Palette, Metrics }
-
-export struct WidgetData {
-    instance-id: string,
-    icon: string,          // SVG path data, 24x24 viewbox
-    compact: string,
-    title: string,
-    value: string,
-    detail: string,
-    progress: float,
-    has-progress: bool,
-    health: int,           // 0 normal, 1 warning, 2 critical, 3 unsupported, 4 pending
-    spark-line: string,    // SVG path, 100x32 viewbox, empty = none
-    spark-area: string,
-    card-width: length,
-}
-
-component Orb inherits Rectangle {
-    in property <length> size: 22px;
-    width: size;
-    height: size;
-    border-radius: size / 2;
-    background: @radial-gradient(circle, Palette.accent-alt 0%, Palette.accent 75%);
-    Rectangle {
-        x: parent.width * 0.22;
-        y: parent.height * 0.16;
-        width: parent.width * 0.38;
-        height: parent.height * 0.3;
-        border-radius: self.height / 2;
-        background: #ffffff66;
-    }
-}
-
-component Icon inherits Path {
-    in property <color> tint: Palette.text-muted;
-    viewbox-width: 24;
-    viewbox-height: 24;
-    stroke: tint;
-    stroke-width: 1.7px;
-    fill: transparent;
-}
-
-component Chip inherits HorizontalLayout {
-    in property <WidgetData> data;
-    spacing: 6px;
-    alignment: center;
-    Icon {
-        commands: data.icon;
-        width: 15px;
-        height: 15px;
-        y: (parent.height - self.height) / 2;
-        tint: data.health == 0 ? Palette.text-muted : Palette.health-color(data.health);
-    }
-    // Sticky width with hysteresis: grows immediately (snapped to a 14px grid)
-    // but only shrinks when the text is at least two grid steps narrower, so
-    // normal value jitter ("44 B/s" -> "158 B/s") never re-animates the capsule.
-    property <length> text-pref: label.preferred-width;
-    property <length> sticky: 28px;
-    changed text-pref => {
-        if (self.text-pref > self.sticky || self.text-pref < self.sticky - 28px) {
-            self.sticky = max(28px, ceil(self.text-pref / 14px) * 14px);
-        }
-    }
-    init => {
-        self.sticky = max(28px, ceil(label.preferred-width / 14px) * 14px);
-    }
-    label := Text {
-        text: data.compact;
-        color: Palette.health-color(data.health);
-        font-size: 13px;
-        font-weight: 600;
-        vertical-alignment: center;
-        horizontal-alignment: left;
-        width: root.sticky;
-    }
-}
-
-component Card inherits Rectangle {
-    in property <WidgetData> data;
-    in property <bool> interactive;
-    callback activated();
-
-    width: data.card-width;
-    height: Metrics.card-height;
-    border-radius: 18px;
-    background: touch.has-hover && interactive ? Palette.surface-raised.mix(Palette.highlight, 0.6) : Palette.surface-raised;
-    border-width: 1px;
-    border-color: Palette.border;
-    animate background { duration: 160ms; }
-
-    touch := TouchArea {
-        enabled: interactive;
-        mouse-cursor: pointer;
-        clicked => { root.activated(); }
-    }
-
-    VerticalLayout {
-        padding: 12px;
-        padding-bottom: 10px;
-        spacing: 2px;
-        HorizontalLayout {
-            spacing: 6px;
-            Icon {
-                commands: data.icon;
-                width: 14px;
-                height: 14px;
-            }
-            Text {
-                text: data.title;
-                color: Palette.text-muted;
-                font-size: 11px;
-                font-weight: 600;
-                letter-spacing: 0.4px;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-        }
-        Text {
-            text: data.value;
-            color: Palette.health-color(data.health);
-            font-size: data.value.character-count > 9 ? 19px : 24px;
-            font-weight: 700;
-            overflow: elide;
-        }
-        Text {
-            text: data.detail;
-            color: Palette.text-muted;
-            font-size: 11px;
-            overflow: elide;
-        }
-        Rectangle {
-            // Sparkline (or empty spacer when the widget has no history).
-            vertical-stretch: 1;
-            min-height: 22px;
-            if data.spark-line != "": Path {
-                width: 100%;
-                height: 100%;
-                viewbox-width: 100;
-                viewbox-height: 32;
-                commands: data.spark-area;
-                fill: @linear-gradient(180deg, Palette.accent.with-alpha(0.32) 0%, Palette.accent.with-alpha(0.0) 100%);
-                stroke: transparent;
-            }
-            if data.spark-line != "": Path {
-                width: 100%;
-                height: 100%;
-                viewbox-width: 100;
-                viewbox-height: 32;
-                commands: data.spark-line;
-                stroke: data.health == 0 ? Palette.accent : Palette.health-color(data.health);
-                stroke-width: 1.6px;
-                fill: transparent;
-            }
-        }
-        if data.has-progress: Rectangle {
-            height: 4px;
-            border-radius: 2px;
-            background: Palette.track;
-            Rectangle {
-                x: 0;
-                width: parent.width * clamp(data.progress, 0, 1);
-                height: 100%;
-                border-radius: 2px;
-                background: Palette.bar-color(data.health);
-                // Only animate while visible: hidden cards must not cost frames.
-                animate width { duration: root.interactive ? 280ms : 0ms; easing: ease-out; }
-            }
-        }
-    }
-}
+import { WidgetData, CalDayData, ListItemData, Orb, Icon, IconButton, Glyphs, Chip, Card } from "components.slint";
+import { GalleryWindow, CatalogItem, InstanceData, ConfigFieldData, CategoryData } from "gallery.slint";
+export { Palette, Metrics, WidgetData, CalDayData, ListItemData, GalleryWindow, CatalogItem, InstanceData, ConfigFieldData, CategoryData }
 
 export component DockWindow inherits Window {
     title: "NovaBar";
@@ -188,11 +21,18 @@ export component DockWindow inherits Window {
     // glass fills the window and corners follow DWM.
     in property <bool> system-backdrop;
     in property <string> hint: "Ctrl+Alt+N";
+    // Widest the expanded dock may get (logical px); cards scroll beyond it.
+    in property <length> max-content-width: 100000px;
+    // Drag-and-drop state. drag-row is the card being dragged (-1 = none).
+    in-out property <int> drag-row: -1;
+    in-out property <length> drag-left;
+    in property <length> drop-x;
+    in property <bool> show-drop;
 
     out property <length> margin: system-backdrop ? 0px : Metrics.shadow-margin;
     out property <length> compact-width: compact-row.preferred-width;
     out property <length> compact-height: Metrics.compact-height;
-    out property <length> expanded-width: max(cards.preferred-width + 2 * Metrics.expanded-padding, compact-row.preferred-width);
+    out property <length> expanded-width: max(min(cards.preferred-width, root.max-content-width) + 2 * Metrics.expanded-padding, compact-row.preferred-width);
     out property <length> expanded-height: Metrics.header-height + Metrics.card-height + 2 * Metrics.expanded-padding + Metrics.card-spacing;
     out property <bool> hovered: hover.has-hover;
 
@@ -201,6 +41,26 @@ export component DockWindow inherits Window {
     callback widget-activated(int);
     callback menu-requested();
     callback geometry-changed();
+    callback open-gallery();
+    callback widget-navigate(int, int);
+    callback item-added(int, string);
+    callback item-toggled(int, int);
+    callback item-removed(int, int);
+    callback text-edited(int, string);
+    callback editing-changed(bool);
+    callback drag-started(int);
+    callback drag-moved(int, length);
+    callback drag-ended(int);
+
+    // Move keyboard focus away from any text field (ends editing).
+    public function release-focus() {
+        focus-sink.focus();
+    }
+
+    focus-sink := FocusScope {
+        width: 0px;
+        height: 0px;
+    }
 
     changed compact-width => { root.geometry-changed(); }
     changed expanded-width => { root.geometry-changed(); }
@@ -233,6 +93,8 @@ export component DockWindow inherits Window {
         }
 
         hover := TouchArea {
+            width: 100%;
+            height: 100%;
             mouse-cursor: pointer;
             changed has-hover => { root.hover-changed(self.has-hover); }
             clicked => { root.toggle-expanded(); }
@@ -241,59 +103,156 @@ export component DockWindow inherits Window {
                     root.menu-requested();
                 }
             }
-        }
 
-        compact-row := HorizontalLayout {
-            x: (parent.width - self.preferred-width) / 2;
-            y: root.edge-bottom ? parent.height - root.compact-height : 0;
-            width: self.preferred-width;
-            height: root.compact-height;
-            padding-left: 9px;
-            padding-right: 16px;
-            spacing: 14px;
-            alignment: center;
-            opacity: 1;
+            compact-row := HorizontalLayout {
+                x: (parent.width - self.preferred-width) / 2;
+                y: root.edge-bottom ? parent.height - root.compact-height : 0;
+                width: self.preferred-width;
+                height: root.compact-height;
+                padding-left: 9px;
+                padding-right: 16px;
+                spacing: 14px;
+                alignment: center;
+                opacity: 1;
+                visible: self.opacity > 0.01;
 
-            Orb { size: 22px; y: (parent.height - self.height) / 2; }
-            for w in root.widgets: Chip { data: w; }
-        }
-
-        expanded-col := VerticalLayout {
-            x: (parent.width - root.expanded-width) / 2;
-            y: root.edge-bottom ? parent.height - root.expanded-height : 0;
-            width: root.expanded-width;
-            height: root.expanded-height;
-            padding: Metrics.expanded-padding;
-            spacing: Metrics.card-spacing;
-            opacity: 0;
-            visible: self.opacity > 0.01;
-
-            HorizontalLayout {
-                height: Metrics.header-height;
-                spacing: 8px;
-                Orb { size: 18px; y: (parent.height - self.height) / 2; }
-                Text {
-                    text: "NovaBar";
-                    color: Palette.text;
-                    font-size: 12px;
-                    font-weight: 700;
-                    vertical-alignment: center;
-                }
-                Rectangle { horizontal-stretch: 1; }
-                Text {
-                    text: root.hint;
+                Orb { size: 22px; y: (parent.height - self.height) / 2; }
+                for w in root.widgets: Chip { data: w; }
+                if root.widgets.length == 0: Text {
+                    text: "Add widgets";
                     color: Palette.text-muted;
-                    font-size: 11px;
+                    font-size: 13px;
                     vertical-alignment: center;
                 }
             }
-            cards := HorizontalLayout {
+
+            expanded-col := VerticalLayout {
+                x: (parent.width - root.expanded-width) / 2;
+                y: root.edge-bottom ? parent.height - root.expanded-height : 0;
+                width: root.expanded-width;
+                height: root.expanded-height;
+                padding: Metrics.expanded-padding;
                 spacing: Metrics.card-spacing;
-                alignment: center;
-                for w[i] in root.widgets: Card {
-                    data: w;
-                    interactive: root.expanded;
-                    activated => { root.widget-activated(i); }
+                opacity: 0;
+                visible: self.opacity > 0.01;
+
+                HorizontalLayout {
+                    height: Metrics.header-height;
+                    spacing: 8px;
+                    Orb { size: 18px; y: (parent.height - self.height) / 2; }
+                    Text {
+                        text: "NovaBar";
+                        color: Palette.text;
+                        font-size: 12px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    if cards-flick.content-width > cards-flick.width: IconButton {
+                        icon: Glyphs.chevron-left;
+                        size: 20px;
+                        tooltip: "Scroll left";
+                        enabled: cards-flick.content-x < 0;
+                        clicked => { cards-flick.content-x = min(0px, cards-flick.content-x + cards-flick.width * 0.8); }
+                    }
+                    if cards-flick.content-width > cards-flick.width: IconButton {
+                        icon: Glyphs.chevron-right;
+                        size: 20px;
+                        tooltip: "Scroll right";
+                        enabled: cards-flick.content-x > cards-flick.width - cards-flick.content-width;
+                        clicked => { cards-flick.content-x = max(cards-flick.width - cards-flick.content-width, cards-flick.content-x - cards-flick.width * 0.8); }
+                    }
+                    Text {
+                        text: root.hint;
+                        color: Palette.text-muted;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                    IconButton {
+                        icon: Glyphs.plus;
+                        size: 22px;
+                        tooltip: "Customize widgets";
+                        clicked => { root.open-gallery(); }
+                    }
+                }
+
+                // Wheel scrolling for docks wider than the screen allows.
+                scroller := TouchArea {
+                    height: Metrics.card-height;
+                    scroll-event(e) => {
+                        if (cards-flick.content-width <= cards-flick.width) { return reject; }
+                        cards-flick.content-x = clamp(cards-flick.content-x + e.delta-y + e.delta-x,
+                            cards-flick.width - cards-flick.content-width, 0px);
+                        accept
+                    }
+
+                    cards-flick := Flickable {
+                        width: 100%;
+                        height: 100%;
+                        // Mouse drags belong to card reordering, not flicking.
+                        interactive: false;
+                        content-width: max(self.width, cards.preferred-width);
+
+                        cards := HorizontalLayout {
+                            x: max(0px, (cards-flick.width - self.preferred-width) / 2);
+                            width: self.preferred-width;
+                            height: Metrics.card-height;
+                            spacing: Metrics.card-spacing;
+                            for w[i] in root.widgets: Card {
+                                data: w;
+                                interactive: root.expanded;
+                                opacity: root.drag-row == i ? 0.3 : 1;
+                                activated => { root.widget-activated(i); }
+                                navigate(d) => { root.widget-navigate(i, d); }
+                                item-added(t) => { root.item-added(i, t); }
+                                item-toggled(id) => { root.item-toggled(i, id); }
+                                item-removed(id) => { root.item-removed(i, id); }
+                                text-edited(t) => { root.text-edited(i, t); }
+                                editing-changed(e) => { root.editing-changed(e); }
+                                drag-started => {
+                                    root.drag-row = i;
+                                    root.drag-left = self.x;
+                                    root.drag-started(i);
+                                }
+                                drag-moved(l) => {
+                                    root.drag-left = l;
+                                    root.drag-moved(i, l);
+                                }
+                                drag-ended => {
+                                    root.drag-row = -1;
+                                    root.drag-ended(i);
+                                }
+                            }
+                        }
+
+                        if root.drag-row >= 0 && root.show-drop: Rectangle {
+                            x: cards.x + root.drop-x - 2px;
+                            y: 6px;
+                            width: 4px;
+                            height: Metrics.card-height - 12px;
+                            border-radius: 2px;
+                            background: @linear-gradient(180deg, Palette.accent 0%, Palette.accent-alt 100%);
+                        }
+
+                        // Floating copy of the dragged card on an opaque backing,
+                        // so the cards underneath never show through it.
+                        if root.drag-row >= 0: Rectangle {
+                            x: cards.x + root.drag-left;
+                            y: -4px;
+                            width: root.widgets[root.drag-row].card-width;
+                            height: Metrics.card-height;
+                            border-radius: 18px;
+                            background: Palette.dark ? #1c1d28 : #fbfbfe;
+                            drop-shadow-blur: 16px;
+                            drop-shadow-offset-y: 6px;
+                            drop-shadow-color: Palette.shadow;
+                            Card {
+                                data: root.widgets[root.drag-row];
+                                interactive: false;
+                                border-color: Palette.accent.with-alpha(0.6);
+                            }
+                        }
+                    }
                 }
             }
         }

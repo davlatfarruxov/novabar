@@ -1,32 +1,59 @@
-//! Background runtime: system sampling, widget scheduling, metric history.
+//! Background runtime: system sampling, widget scheduling and editing,
+//! persistence, metric history and gallery previews.
 //!
 //! Runs a single-threaded Tokio runtime on its own OS thread so the UI thread
 //! only ever receives small "these rows changed" messages.
-// Visibility/edge/theme/autostart are driven by the Windows tray & hotkeys;
-// the non-Windows dev preview has no shell, so those paths are unused there.
-#![cfg_attr(not(windows), allow(dead_code))]
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use chrono::Local;
+use novabar_core::host::InstanceInfo;
 use novabar_core::{
     HostUpdate, Metric, SystemSnapshot, UpdateContext, WidgetAction, WidgetHost,
-    WidgetInstanceSpec, WidgetRegistry,
+    WidgetInstanceSpec, WidgetRegistry, WidgetSize, WidgetView,
 };
 use novabar_storage::Storage;
 use novabar_ui::{slint, DockWindow};
 use tokio::sync::{mpsc, watch};
 
+use crate::controller;
+
 /// Retention for down-sampled metric history.
 const HISTORY_RETENTION_SECS: i64 = 7 * 24 * 3600;
+/// Typing in a note is saved this long after the last keystroke.
+const STATE_SAVE_DEBOUNCE: Duration = Duration::from_millis(700);
+/// How often gallery previews refresh while the gallery is open.
+const PREVIEW_REFRESH: Duration = Duration::from_secs(3);
 
 #[derive(Debug)]
 pub enum Command {
-    Activate(usize),
+    /// Interaction with the widget at a visible dock row.
+    Action { row: usize, action: WidgetAction },
+    Add(String),
+    Remove(String),
+    /// Move by `delta` positions among all instances (gallery arrows).
+    Shift { id: String, delta: i32 },
+    /// Drag-and-drop in the dock, by visible rows.
+    MoveVisible { from: usize, to: usize },
+    SetSize { id: String, size: WidgetSize },
+    SetVisible { id: String, visible: bool },
+    Configure { id: String, key: String, value: serde_json::Value },
+    /// The gallery opened/closed: while open it receives instances and previews.
+    GalleryOpen(bool),
     /// While paused (dock hidden), widgets still update but nothing is pushed to the UI.
     SetPaused(bool),
     Shutdown,
+}
+
+/// Data for the widget gallery window.
+pub struct GalleryData {
+    pub instances: Vec<InstanceInfo>,
+    /// `None` = keep the previous previews.
+    pub previews: Option<Vec<(&'static str, WidgetView)>>,
+    pub error: Option<String>,
+    pub can_add: bool,
 }
 
 pub struct RuntimeHandle {
@@ -48,7 +75,7 @@ impl RuntimeHandle {
 }
 
 pub fn spawn(
-    registry: WidgetRegistry,
+    registry: Arc<WidgetRegistry>,
     specs: Vec<WidgetInstanceSpec>,
     storage: Arc<Mutex<Storage>>,
     ui: slint::Weak<DockWindow>,
@@ -80,8 +107,220 @@ fn push(ui: &slint::Weak<DockWindow>, update: HostUpdate) {
     });
 }
 
+fn push_gallery(data: GalleryData) {
+    let _ = slint::invoke_from_event_loop(move || {
+        controller::with_controller(move |c| c.on_gallery_data(data));
+    });
+}
+
+/// Persistence jobs run strictly in order on one task, so a new widget's row
+/// is always written before its state (foreign key) and saves never race.
+enum PersistJob {
+    Layout(Vec<WidgetInstanceSpec>),
+    State(String, serde_json::Value),
+    History(HistoryBatch),
+}
+
+async fn persistence_task(storage: Arc<Mutex<Storage>>, mut rx: mpsc::UnboundedReceiver<PersistJob>) {
+    while let Some(job) = rx.recv().await {
+        let storage = storage.clone();
+        let _ = tokio::task::spawn_blocking(move || run_job(&storage, job)).await;
+    }
+}
+
+fn run_job(storage: &Mutex<Storage>, job: PersistJob) {
+    let Ok(mut s) = storage.lock() else { return };
+    match job {
+        PersistJob::Layout(specs) => {
+            if let Err(e) = s.save_widgets(&specs) {
+                tracing::warn!(error = %e, "failed to save widget layout");
+            }
+        }
+        PersistJob::State(id, state) => {
+            if let Err(e) = s.save_widget_state(&id, &state) {
+                tracing::warn!(instance = %id, error = %e, "failed to save widget state");
+            }
+        }
+        PersistJob::History(batch) => {
+            if let Err(e) = s.insert_samples(batch.minute_ts, &batch.samples) {
+                tracing::warn!(error = %e, "failed to store metric history");
+            }
+            if let Some(before) = batch.prune_before {
+                match s.prune_samples(before) {
+                    Ok(n) if n > 0 => tracing::debug!(rows = n, "pruned metric history"),
+                    Err(e) => tracing::warn!(error = %e, "failed to prune metric history"),
+                    _ => {}
+                }
+            }
+        }
+    }
+}
+
+struct Runtime {
+    registry: Arc<WidgetRegistry>,
+    host: WidgetHost,
+    snapshot: Arc<SystemSnapshot>,
+    ui: slint::Weak<DockWindow>,
+    persist: mpsc::UnboundedSender<PersistJob>,
+    paused: bool,
+    gallery_open: bool,
+    pending_state: HashMap<String, serde_json::Value>,
+    state_deadline: Option<Instant>,
+    preview_deadline: Option<Instant>,
+}
+
+impl Runtime {
+    fn ctx_now(&self) -> (chrono::DateTime<Local>, Arc<SystemSnapshot>) {
+        (Local::now(), self.snapshot.clone())
+    }
+
+    fn push_views(&self, rows: Vec<(usize, WidgetView)>) {
+        if !self.paused && !rows.is_empty() {
+            push(&self.ui, HostUpdate::Views(rows));
+        }
+    }
+
+    fn gallery_data(&self, with_previews: bool, error: Option<String>) -> GalleryData {
+        let previews = with_previews.then(|| {
+            let snap = self.snapshot.clone();
+            let ctx = UpdateContext { now: Local::now(), system: &snap };
+            self.registry
+                .catalog()
+                .into_iter()
+                .filter_map(|d| WidgetHost::preview(&self.registry, d.kind, &ctx).map(|v| (d.kind, v)))
+                .collect()
+        });
+        GalleryData {
+            instances: self.host.instances(),
+            previews,
+            error,
+            can_add: self.host.total() < novabar_core::host::MAX_INSTANCES,
+        }
+    }
+
+    /// After add/remove/move/resize/visibility/config: refresh the dock,
+    /// persist the layout and update the gallery.
+    fn structure_changed(&mut self, error: Option<String>) {
+        push(&self.ui, HostUpdate::Layout(self.host.layout()));
+        let _ = self.persist.send(PersistJob::Layout(self.host.specs()));
+        if self.gallery_open {
+            push_gallery(self.gallery_data(false, error));
+        }
+    }
+
+    fn report(&self, error: String) {
+        tracing::warn!(%error, "widget edit rejected");
+        if self.gallery_open {
+            push_gallery(self.gallery_data(false, Some(error)));
+        }
+    }
+
+    fn queue_state(&mut self, id: String, state: serde_json::Value) {
+        self.pending_state.insert(id, state);
+        self.state_deadline.get_or_insert_with(|| Instant::now() + STATE_SAVE_DEBOUNCE);
+    }
+
+    fn flush_state(&mut self) {
+        self.state_deadline = None;
+        for (id, state) in self.pending_state.drain() {
+            let _ = self.persist.send(PersistJob::State(id, state));
+        }
+    }
+
+    fn handle(&mut self, cmd: Command) {
+        let (now, snap) = self.ctx_now();
+        let ctx = UpdateContext { now, system: &snap };
+        match cmd {
+            Command::Action { row, action } => {
+                let result = self.host.action(row, &action);
+                if let Some(change) = result.view {
+                    self.push_views(vec![change]);
+                }
+                if result.config_changed {
+                    let _ = self.persist.send(PersistJob::Layout(self.host.specs()));
+                    if self.gallery_open {
+                        push_gallery(self.gallery_data(false, None));
+                    }
+                }
+                if let Some((id, state)) = result.state {
+                    self.queue_state(id, state);
+                }
+            }
+            Command::Add(kind) => match self.host.add(&self.registry, &kind, &ctx, Instant::now()) {
+                Ok(id) => {
+                    tracing::info!(instance = %id, "widget added");
+                    self.structure_changed(None);
+                }
+                Err(e) => self.report(e.to_string()),
+            },
+            Command::Remove(id) => match self.host.remove(&id) {
+                Ok(()) => {
+                    self.pending_state.remove(&id);
+                    tracing::info!(instance = %id, "widget removed");
+                    self.structure_changed(None);
+                }
+                Err(e) => self.report(e.to_string()),
+            },
+            Command::Shift { id, delta } => {
+                let Some(pos) = self.host.instances().iter().position(|i| i.instance_id == id) else {
+                    return self.report(format!("no widget instance `{id}`"));
+                };
+                let to = (pos as i64 + delta as i64).clamp(0, self.host.total() as i64 - 1) as usize;
+                if to != pos && self.host.move_to(&id, to).is_ok() {
+                    self.structure_changed(None);
+                }
+            }
+            Command::MoveVisible { from, to } => {
+                if self.host.move_visible(from, to) {
+                    self.structure_changed(None);
+                }
+            }
+            Command::SetSize { id, size } => match self.host.set_size(&id, size) {
+                Ok(true) => self.structure_changed(None),
+                Ok(false) => {}
+                Err(e) => self.report(e.to_string()),
+            },
+            Command::SetVisible { id, visible } => match self.host.set_visible(&id, visible) {
+                Ok(true) => self.structure_changed(None),
+                Ok(false) => {}
+                Err(e) => self.report(e.to_string()),
+            },
+            Command::Configure { id, key, value } => {
+                match self.host.configure_field(&id, &key, value, &ctx) {
+                    Ok(()) => self.structure_changed(None),
+                    Err(e) => self.report(e.to_string()),
+                }
+            }
+            Command::GalleryOpen(open) => {
+                self.gallery_open = open;
+                if open {
+                    push_gallery(self.gallery_data(true, None));
+                    self.preview_deadline = Some(Instant::now() + PREVIEW_REFRESH);
+                } else {
+                    self.preview_deadline = None;
+                }
+            }
+            Command::SetPaused(p) => {
+                let resumed = self.paused && !p;
+                self.paused = p;
+                if resumed {
+                    push(&self.ui, HostUpdate::Layout(self.host.layout()));
+                }
+            }
+            Command::Shutdown => unreachable!("handled by the loop"),
+        }
+    }
+}
+
+async fn sleep_until_opt(deadline: Option<Instant>) {
+    match deadline {
+        Some(d) => tokio::time::sleep_until(tokio::time::Instant::from_std(d)).await,
+        None => std::future::pending::<()>().await,
+    }
+}
+
 async fn run(
-    registry: WidgetRegistry,
+    registry: Arc<WidgetRegistry>,
     specs: Vec<WidgetInstanceSpec>,
     storage: Arc<Mutex<Storage>>,
     ui: slint::Weak<DockWindow>,
@@ -89,100 +328,80 @@ async fn run(
 ) {
     let (snap_tx, mut snap_rx) = watch::channel(Arc::new(SystemSnapshot::default()));
     tokio::spawn(novabar_monitoring::run(novabar_monitoring::DEFAULT_INTERVAL, snap_tx));
+    let (persist_tx, persist_rx) = mpsc::unbounded_channel();
+    let persister = tokio::spawn(persistence_task(storage.clone(), persist_rx));
 
-    let mut host = WidgetHost::new();
-    let mut snapshot = snap_rx.borrow().clone();
+    let snapshot = snap_rx.borrow().clone();
+    let mut rt = Runtime {
+        registry,
+        host: WidgetHost::new(),
+        snapshot,
+        ui,
+        persist: persist_tx,
+        paused: false,
+        gallery_open: false,
+        pending_state: HashMap::new(),
+        state_deadline: None,
+        preview_deadline: None,
+    };
     {
-        let ctx = UpdateContext { now: Local::now(), system: &snapshot };
-        for (id, err) in host.load(&registry, &specs, &ctx, Instant::now()) {
-            tracing::warn!(instance = %id, error = %err, "skipping widget");
+        let snap = rt.snapshot.clone();
+        let ctx = UpdateContext { now: Local::now(), system: &snap };
+        for (id, err) in rt.host.load(&rt.registry, &specs, &ctx, Instant::now()) {
+            tracing::warn!(instance = %id, error = %err, "problem loading widget");
         }
     }
-    push(&ui, HostUpdate::Layout(host.layout()));
-
-    let mut paused = false;
+    push(&rt.ui, HostUpdate::Layout(rt.host.layout()));
     let mut recorder = HistoryRecorder::default();
 
     loop {
-        let deadline = host.next_deadline();
-        let sleep = async {
-            match deadline {
-                Some(d) => tokio::time::sleep_until(tokio::time::Instant::from_std(d)).await,
-                None => std::future::pending::<()>().await,
-            }
-        };
+        let tick = sleep_until_opt(rt.host.next_deadline());
+        let save = sleep_until_opt(rt.state_deadline);
+        let preview = sleep_until_opt(rt.preview_deadline);
         tokio::select! {
             changed = snap_rx.changed() => {
                 if changed.is_err() {
                     break;
                 }
-                snapshot = snap_rx.borrow_and_update().clone();
-                let ctx = UpdateContext { now: Local::now(), system: &snapshot };
-                let rows = host.on_system_sample(&ctx);
-                if !paused && !rows.is_empty() {
-                    push(&ui, HostUpdate::Views(rows));
-                }
-                if let Some(batch) = recorder.observe(&snapshot) {
-                    persist_history(storage.clone(), batch);
+                rt.snapshot = snap_rx.borrow_and_update().clone();
+                let snap = rt.snapshot.clone();
+                let ctx = UpdateContext { now: Local::now(), system: &snap };
+                let rows = rt.host.on_system_sample(&ctx);
+                rt.push_views(rows);
+                if let Some(batch) = recorder.observe(&snap) {
+                    let _ = rt.persist.send(PersistJob::History(batch));
                 }
             }
-            _ = sleep => {
-                let ctx = UpdateContext { now: Local::now(), system: &snapshot };
-                let rows = host.tick(Instant::now(), &ctx);
-                if !paused && !rows.is_empty() {
-                    push(&ui, HostUpdate::Views(rows));
+            _ = tick => {
+                let snap = rt.snapshot.clone();
+                let ctx = UpdateContext { now: Local::now(), system: &snap };
+                let rows = rt.host.tick(Instant::now(), &ctx);
+                rt.push_views(rows);
+            }
+            _ = save => rt.flush_state(),
+            _ = preview => {
+                if rt.gallery_open {
+                    push_gallery(rt.gallery_data(true, None));
+                    rt.preview_deadline = Some(Instant::now() + PREVIEW_REFRESH);
                 }
             }
             cmd = rx.recv() => match cmd {
-                Some(Command::Activate(row)) => {
-                    if let Some(change) = host.action(row, &WidgetAction::Activate) {
-                        push(&ui, HostUpdate::Views(vec![change]));
-                        save_layout(storage.clone(), host.specs());
-                    }
-                }
-                Some(Command::SetPaused(p)) => {
-                    let resumed = paused && !p;
-                    paused = p;
-                    if resumed {
-                        push(&ui, HostUpdate::Layout(host.layout()));
-                    }
-                }
                 Some(Command::Shutdown) | None => break,
+                Some(cmd) => rt.handle(cmd),
             }
         }
     }
-}
 
-fn save_layout(storage: Arc<Mutex<Storage>>, specs: Vec<WidgetInstanceSpec>) {
-    tokio::task::spawn_blocking(move || {
-        if let Ok(mut s) = storage.lock() {
-            if let Err(e) = s.save_widgets(&specs) {
-                tracing::warn!(error = %e, "failed to save widget layout");
-            }
-        }
-    });
+    // Never lose typed text: flush pending state and wait for the queue to drain.
+    rt.flush_state();
+    drop(rt);
+    let _ = persister.await;
 }
 
 struct HistoryBatch {
     minute_ts: i64,
     samples: Vec<(&'static str, f64)>,
     prune_before: Option<i64>,
-}
-
-fn persist_history(storage: Arc<Mutex<Storage>>, batch: HistoryBatch) {
-    tokio::task::spawn_blocking(move || {
-        let Ok(mut s) = storage.lock() else { return };
-        if let Err(e) = s.insert_samples(batch.minute_ts, &batch.samples) {
-            tracing::warn!(error = %e, "failed to store metric history");
-        }
-        if let Some(before) = batch.prune_before {
-            match s.prune_samples(before) {
-                Ok(n) if n > 0 => tracing::debug!(rows = n, "pruned metric history"),
-                Err(e) => tracing::warn!(error = %e, "failed to prune metric history"),
-                _ => {}
-            }
-        }
-    });
 }
 
 /// Averages samples per wall-clock minute; emits one row per metric per minute.

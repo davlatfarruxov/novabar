@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, Local, Timelike};
 use novabar_core::{
-    ConfigError, Health, UpdateContext, WidgetAction, UpdateTrigger, Widget, WidgetCategory, WidgetDescriptor,
+    ActionOutcome, ConfigField, ConfigFieldKind, ConfigError, Health, UpdateContext, WidgetAction, UpdateTrigger, Widget, WidgetCategory, WidgetDescriptor,
     WidgetSize, WidgetView,
 };
 use novabar_core::registry::WidgetFactory;
@@ -76,6 +76,7 @@ impl Widget for Clock {
             progress: Some(minutes as f32 / (24.0 * 60.0)),
             health: Health::Normal,
             history: Vec::new(),
+            body: novabar_core::WidgetBody::Metric,
         }
     }
 
@@ -88,14 +89,21 @@ impl Widget for Clock {
         serde_json::to_value(self.config).expect("clock config serializes")
     }
 
+    fn config_schema(&self) -> Vec<ConfigField> {
+        vec![
+            ConfigField { key: "hour12", label: "12-hour time", kind: ConfigFieldKind::Bool },
+            ConfigField { key: "show_seconds", label: "Show seconds", kind: ConfigFieldKind::Bool },
+        ]
+    }
+
     /// Clicking the clock card toggles seconds; the host persists the new config.
-    fn on_action(&mut self, action: &WidgetAction) -> bool {
+    fn on_action(&mut self, action: &WidgetAction) -> ActionOutcome {
         match action {
             WidgetAction::Activate => {
                 self.config.show_seconds = !self.config.show_seconds;
-                true
+                ActionOutcome::CONFIG
             }
-            WidgetAction::Named(_) => false,
+            _ => ActionOutcome::NONE,
         }
     }
 }
@@ -150,7 +158,7 @@ mod tests {
     #[test]
     fn activate_toggles_seconds() {
         let mut c = Clock::default();
-        assert!(c.on_action(&WidgetAction::Activate));
+        assert_eq!(c.on_action(&WidgetAction::Activate), ActionOutcome::CONFIG);
         assert_eq!(view_at(&mut c, at(8, 1, 2)).compact, "08:01:02");
         assert_eq!(c.config()["show_seconds"], serde_json::json!(true));
     }

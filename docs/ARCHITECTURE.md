@@ -62,7 +62,10 @@ pub trait Widget: Send {
     fn view(&self) -> WidgetView;                         // the retained-mode "render"
     fn configure(&mut self, config: &serde_json::Value) -> Result<(), ConfigError>;
     fn config(&self) -> serde_json::Value;
-    fn on_action(&mut self, action: &WidgetAction) -> bool;
+    fn config_schema(&self) -> Vec<ConfigField>;          // Bool | Choice | Number -> gallery UI
+    fn state(&self) -> Option<serde_json::Value>;         // user data (notes, tasks)
+    fn restore_state(&mut self, s: &serde_json::Value) -> Result<(), ConfigError>;
+    fn on_action(&mut self, action: &WidgetAction) -> ActionOutcome; // what to re-render / persist
 }
 ```
 
@@ -76,6 +79,16 @@ pub trait Widget: Send {
   deserialized with `deny_unknown_fields` and validated (e.g. thresholds
   `0 ≤ warn ≤ critical ≤ 100`). A bad config skips that widget instead of
   aborting startup.
+* **Card bodies.** `WidgetView::body` is one of a fixed vocabulary:
+  `Metric` (value, detail, sparkline, bar), `Calendar` (42-cell month grid),
+  `List` (checkable items + add field) or `Text` (editable). The UI knows how
+  to draw each body, so a new widget, including a future plugin, never needs
+  UI code. Actions (`Navigate`, `AddItem`, `ToggleItem`, `RemoveItem`,
+  `SetText`) flow back the same generic way.
+* **Config vs state.** Config holds user *settings* (validated, edited through
+  the gallery from `config_schema`). State holds user *data* (note text,
+  tasks), lives in its own table, is repaired rather than trusted on load,
+  and is cascade-deleted with its widget.
 * **Plugin-ready.** The dock only sees the registry. Adding a widget means
   adding a module and one `register` call; no dock code changes. A future
   dynamic-plugin loader (e.g. WASM components) would register factories the
@@ -109,16 +122,39 @@ pub trait Widget: Send {
   mode) plus a geometry check for borderless-fullscreen windows on the dock's
   monitor. While hidden, widget updates are not pushed to the UI.
 
-## 6. Persistence
+## 6. Editing, gallery and drag-and-drop
 
-`migrations/0001_initial.sql`: `settings` (JSON documents with
+* All edits (add, remove, move, resize, show/hide, configure, widget
+  actions) are commands to the runtime thread, which owns the `WidgetHost`.
+  After a structural change it pushes a new dock layout, queues a layout save
+  and refreshes the gallery.
+* Persistence is a single ordered queue (layout → state → history), so a new
+  widget's row always exists before its state is written. Typing is
+  debounced (700 ms) and flushed on shutdown.
+* The gallery is a second Slint window sharing the same card component, so
+  previews are real widgets rendered with current data (refreshed every 3 s
+  while open). Its models are updated in place when the row set is
+  unchanged, so open settings panels survive refreshes.
+* Drag-and-drop: the card's own `TouchArea` starts a drag after 6 px of
+  movement. Rust computes the target row from card centres (`drop_row`) and
+  the insertion-marker position (`drop_marker_x`), both unit-tested pure
+  functions. Hover-collapse is suspended while dragging or editing.
+* Text input: the dock is `WS_EX_NOACTIVATE` so it never steals focus. When
+  a text field gains focus the style is removed and the dock is brought to
+  the foreground, then restored when editing ends or the dock collapses.
+
+## 7. Persistence
+
+`migrations/0001_initial.sql` and `0002_widget_state.sql`: `settings` (JSON documents with
 `CHECK(json_valid)`), `widget_instances` (order, size, visibility, config),
 `integrations` (non-secret config plus a *reference* to a credential vault
-entry), `metric_samples` (per-minute averages, 7-day retention). Opened with
+entry), `metric_samples` (per-minute averages, 7-day retention), and
+`widget_state` (per-instance user data, foreign key with `ON DELETE CASCADE`).
+Layout saves upsert rows and delete only the ones that were removed. Opened with
 WAL; every migration runs in its own transaction. A database written by a newer
 version is refused rather than corrupted.
 
-## 7. Security posture
+## 8. Security posture
 
 * No admin rights: per-user data dir, `HKCU\…\Run` for autostart.
 * No telemetry and no network access in the current build. Logs stay local.

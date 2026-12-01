@@ -59,6 +59,7 @@ fn main() -> anyhow::Result<()> {
 
     let mut registry = WidgetRegistry::new();
     novabar_widgets::register_builtin(&mut registry)?;
+    let registry = Arc::new(registry);
 
     let mut storage = storage;
     let mut specs = storage.load_widgets()?;
@@ -70,8 +71,8 @@ fn main() -> anyhow::Result<()> {
     let storage = Arc::new(Mutex::new(storage));
 
     let ui = DockWindow::new().context("creating dock window")?;
-    let runtime = runtime::spawn(registry, specs, storage.clone(), ui.as_weak())?;
-    Controller::install(&ui, storage, settings, runtime);
+    let runtime = runtime::spawn(registry.clone(), specs, storage.clone(), ui.as_weak())?;
+    Controller::install(&ui, storage, settings, runtime, registry);
 
     ui.show().context("showing dock window")?;
     Controller::attach_native();
@@ -86,6 +87,9 @@ fn main() -> anyhow::Result<()> {
     }
     if std::env::var_os("NOVABAR_START_EXPANDED").is_some() {
         controller::with_controller(|c| c.toggle_expanded());
+    }
+    if std::env::var_os("NOVABAR_OPEN_GALLERY").is_some() {
+        controller::with_controller(|c| c.open_gallery());
     }
 
     slint::run_event_loop_until_quit().context("event loop")?;

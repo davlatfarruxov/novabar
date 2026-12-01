@@ -1,9 +1,9 @@
 //! Widget host: owns live widget instances and decides when each one updates.
 //!
 //! The host is deliberately synchronous and clock-injected so the scheduling
-//! logic is unit-testable; the application drives it from a Tokio task.
-//! It only reports views that actually changed, so the UI re-renders nothing
-//! while the machine is idle.
+//! and editing logic is unit-testable; the application drives it from a Tokio
+//! task. It only reports views that actually changed, so the UI re-renders
+//! nothing while the machine is idle.
 
 use std::time::{Duration, Instant};
 
@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::registry::{RegistryError, WidgetRegistry};
 use crate::widget::{
-    UpdateContext, UpdateTrigger, Widget, WidgetAction, WidgetDescriptor, WidgetSize, WidgetView,
+    ConfigError, ConfigField, UpdateContext, UpdateTrigger, Widget, WidgetAction,
+    WidgetDescriptor, WidgetSize, WidgetView,
 };
 
 /// Persisted description of one widget placed in the dock.
@@ -22,6 +23,9 @@ pub struct WidgetInstanceSpec {
     pub size: WidgetSize,
     pub visible: bool,
     pub config: serde_json::Value,
+    /// User data (see [`Widget::state`]); stored in its own table.
+    #[serde(default)]
+    pub state: Option<serde_json::Value>,
 }
 
 /// Static per-instance data the UI needs to lay out the dock.
@@ -33,6 +37,17 @@ pub struct LayoutEntry {
     pub view: WidgetView,
 }
 
+/// Everything the gallery's "My dock" list needs about one instance.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InstanceInfo {
+    pub instance_id: String,
+    pub descriptor: &'static WidgetDescriptor,
+    pub size: WidgetSize,
+    pub visible: bool,
+    pub config: serde_json::Value,
+    pub schema: Vec<ConfigField>,
+}
+
 /// What the UI must apply.
 #[derive(Debug, Clone, PartialEq)]
 pub enum HostUpdate {
@@ -41,6 +56,31 @@ pub enum HostUpdate {
     /// Only these rows' views changed (index into the current layout).
     Views(Vec<(usize, WidgetView)>),
 }
+
+/// Result of routing an action to a widget.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ActionResult {
+    pub view: Option<(usize, WidgetView)>,
+    /// The layout specs must be persisted (config changed).
+    pub config_changed: bool,
+    /// `(instance_id, state)` to persist.
+    pub state: Option<(String, serde_json::Value)>,
+}
+
+#[derive(Debug, thiserror::Error, PartialEq)]
+pub enum HostError {
+    #[error("no widget instance `{0}`")]
+    UnknownInstance(String),
+    #[error(transparent)]
+    Registry(#[from] RegistryError),
+    #[error(transparent)]
+    Config(#[from] ConfigError),
+    #[error("dock is full (max {0} widgets)")]
+    Full(usize),
+}
+
+/// Upper bound on instances, protecting the dock from runaway configs.
+pub const MAX_INSTANCES: usize = 24;
 
 struct Hosted {
     instance_id: String,
@@ -63,19 +103,27 @@ impl WidgetHost {
 
     /// Instantiate widgets from persisted specs. Invalid entries (unknown kind,
     /// bad config) are skipped and reported rather than aborting startup.
+    /// Unreadable state is reported but the widget is kept.
     pub fn load(
         &mut self,
         registry: &WidgetRegistry,
         specs: &[WidgetInstanceSpec],
         ctx: &UpdateContext<'_>,
         now: Instant,
-    ) -> Vec<(String, RegistryError)> {
+    ) -> Vec<(String, HostError)> {
         self.widgets.clear();
         let mut errors = Vec::new();
-        for spec in specs {
+        for spec in specs.iter().take(MAX_INSTANCES) {
             match registry.create(&spec.kind, &spec.config) {
-                Ok(widget) => self.push(spec.instance_id.clone(), spec.size, spec.visible, widget, ctx, now),
-                Err(e) => errors.push((spec.instance_id.clone(), e)),
+                Ok(mut widget) => {
+                    if let Some(state) = &spec.state {
+                        if let Err(e) = widget.restore_state(state) {
+                            errors.push((spec.instance_id.clone(), e.into()));
+                        }
+                    }
+                    self.push(spec.instance_id.clone(), spec.size, spec.visible, widget, ctx, now)
+                }
+                Err(e) => errors.push((spec.instance_id.clone(), e.into())),
             }
         }
         errors
@@ -99,6 +147,19 @@ impl WidgetHost {
         self.widgets.push(Hosted { instance_id, size, visible, widget, last_view, next_due });
     }
 
+    /// Render a throwaway instance of `kind` with real current data, for the gallery.
+    pub fn preview(
+        registry: &WidgetRegistry,
+        kind: &str,
+        ctx: &UpdateContext<'_>,
+    ) -> Option<WidgetView> {
+        let mut w = registry.create(kind, &serde_json::Value::Null).ok()?;
+        w.update(ctx);
+        Some(w.view())
+    }
+
+    // ---- queries ---------------------------------------------------------
+
     pub fn len(&self) -> usize {
         self.visible().count()
     }
@@ -107,8 +168,24 @@ impl WidgetHost {
         self.len() == 0
     }
 
+    pub fn total(&self) -> usize {
+        self.widgets.len()
+    }
+
     fn visible(&self) -> impl Iterator<Item = &Hosted> {
         self.widgets.iter().filter(|h| h.visible)
+    }
+
+    fn index_of(&self, id: &str) -> Result<usize, HostError> {
+        self.widgets
+            .iter()
+            .position(|h| h.instance_id == id)
+            .ok_or_else(|| HostError::UnknownInstance(id.to_owned()))
+    }
+
+    /// Index into `widgets` of the `row`-th visible widget.
+    fn visible_index(&self, row: usize) -> Option<usize> {
+        self.widgets.iter().enumerate().filter(|(_, h)| h.visible).nth(row).map(|(i, _)| i)
     }
 
     /// Layout of visible widgets, in dock order.
@@ -123,7 +200,22 @@ impl WidgetHost {
             .collect()
     }
 
-    /// Specs of all widgets (visible or not) for persistence.
+    /// All instances (visible or not), in order, for the gallery.
+    pub fn instances(&self) -> Vec<InstanceInfo> {
+        self.widgets
+            .iter()
+            .map(|h| InstanceInfo {
+                instance_id: h.instance_id.clone(),
+                descriptor: h.widget.descriptor(),
+                size: h.size,
+                visible: h.visible,
+                config: h.widget.config(),
+                schema: h.widget.config_schema(),
+            })
+            .collect()
+    }
+
+    /// Layout specs of all widgets for persistence (state is saved separately).
     pub fn specs(&self) -> Vec<WidgetInstanceSpec> {
         self.widgets
             .iter()
@@ -133,9 +225,122 @@ impl WidgetHost {
                 size: h.size,
                 visible: h.visible,
                 config: h.widget.config(),
+                state: None,
             })
             .collect()
     }
+
+    pub fn state_of(&self, id: &str) -> Option<serde_json::Value> {
+        self.widgets.iter().find(|h| h.instance_id == id).and_then(|h| h.widget.state())
+    }
+
+    // ---- editing ---------------------------------------------------------
+
+    /// Append a new visible instance of `kind`. Returns its instance id.
+    pub fn add(
+        &mut self,
+        registry: &WidgetRegistry,
+        kind: &str,
+        ctx: &UpdateContext<'_>,
+        now: Instant,
+    ) -> Result<String, HostError> {
+        if self.widgets.len() >= MAX_INSTANCES {
+            return Err(HostError::Full(MAX_INSTANCES));
+        }
+        let widget = registry.create(kind, &serde_json::Value::Null)?;
+        let size = widget.descriptor().default_size;
+        let id = self.fresh_id(kind);
+        self.push(id.clone(), size, true, widget, ctx, now);
+        Ok(id)
+    }
+
+    fn fresh_id(&self, kind: &str) -> String {
+        let next = self
+            .widgets
+            .iter()
+            .filter_map(|h| h.instance_id.rsplit_once('#').and_then(|(_, n)| n.parse::<u64>().ok()))
+            .max()
+            .map_or(0, |n| n + 1);
+        format!("{kind}#{next}")
+    }
+
+    pub fn remove(&mut self, id: &str) -> Result<(), HostError> {
+        let i = self.index_of(id)?;
+        self.widgets.remove(i);
+        Ok(())
+    }
+
+    /// Move an instance to `to` (index among all instances, clamped).
+    pub fn move_to(&mut self, id: &str, to: usize) -> Result<(), HostError> {
+        let from = self.index_of(id)?;
+        let h = self.widgets.remove(from);
+        let to = to.min(self.widgets.len());
+        self.widgets.insert(to, h);
+        Ok(())
+    }
+
+    /// Reorder by visible rows (dock drag-and-drop). `to` is the row the item
+    /// should occupy after the move. Returns false when nothing changed.
+    pub fn move_visible(&mut self, from_row: usize, to_row: usize) -> bool {
+        let rows = self.len();
+        if from_row >= rows || from_row == to_row.min(rows.saturating_sub(1)) {
+            return false;
+        }
+        let to_row = to_row.min(rows - 1);
+        let (Some(from), Some(target)) = (self.visible_index(from_row), self.visible_index(to_row)) else {
+            return false;
+        };
+        // Moving right: the target shifts left by one when `from` is removed,
+        // so inserting at its old index lands just after it. Moving left: the
+        // target is unaffected, so inserting at its index lands just before it.
+        let h = self.widgets.remove(from);
+        self.widgets.insert(target, h);
+        true
+    }
+
+    pub fn set_size(&mut self, id: &str, size: WidgetSize) -> Result<bool, HostError> {
+        let i = self.index_of(id)?;
+        let changed = self.widgets[i].size != size;
+        self.widgets[i].size = size;
+        Ok(changed)
+    }
+
+    pub fn set_visible(&mut self, id: &str, visible: bool) -> Result<bool, HostError> {
+        let i = self.index_of(id)?;
+        let changed = self.widgets[i].visible != visible;
+        self.widgets[i].visible = visible;
+        Ok(changed)
+    }
+
+    /// Set one config key (validated by the widget; rolled back on error).
+    pub fn configure_field(
+        &mut self,
+        id: &str,
+        key: &str,
+        value: serde_json::Value,
+        ctx: &UpdateContext<'_>,
+    ) -> Result<(), HostError> {
+        let i = self.index_of(id)?;
+        let h = &mut self.widgets[i];
+        if !h.widget.config_schema().iter().any(|f| f.key == key) {
+            return Err(ConfigError::Invalid(format!("unknown option `{key}`")).into());
+        }
+        let previous = h.widget.config();
+        let mut next = match &previous {
+            serde_json::Value::Object(m) => m.clone(),
+            _ => serde_json::Map::new(),
+        };
+        next.insert(key.to_owned(), value);
+        if let Err(e) = h.widget.configure(&serde_json::Value::Object(next)) {
+            let _ = h.widget.configure(&previous);
+            return Err(e.into());
+        }
+        h.widget.update(ctx);
+        h.last_view = h.widget.view();
+        Ok(())
+    }
+
+    // ---- updates ---------------------------------------------------------
 
     /// Earliest instant at which an interval widget is due.
     pub fn next_deadline(&self) -> Option<Instant> {
@@ -179,12 +384,19 @@ impl WidgetHost {
     }
 
     /// Route a UI action to a widget by its row in the visible layout.
-    pub fn action(&mut self, row: usize, action: &WidgetAction) -> Option<(usize, WidgetView)> {
-        let h = self.widgets.iter_mut().filter(|h| h.visible).nth(row)?;
-        if h.widget.on_action(action) {
-            refresh_view(h).map(|v| (row, v))
-        } else {
-            None
+    pub fn action(&mut self, row: usize, action: &WidgetAction) -> ActionResult {
+        let Some(h) = self.widgets.iter_mut().filter(|h| h.visible).nth(row) else {
+            return ActionResult::default();
+        };
+        let outcome = h.widget.on_action(action);
+        ActionResult {
+            view: if outcome.view { refresh_view(h).map(|v| (row, v)) } else { None },
+            config_changed: outcome.config,
+            state: if outcome.state {
+                h.widget.state().map(|s| (h.instance_id.clone(), s))
+            } else {
+                None
+            },
         }
     }
 }
@@ -224,7 +436,22 @@ mod tests {
             size: WidgetSize::Small,
             visible: true,
             config: serde_json::json!({ "label": label }),
+            state: None,
         }
+    }
+
+    fn setup(specs: &[WidgetInstanceSpec]) -> (WidgetRegistry, WidgetHost) {
+        let mut reg = WidgetRegistry::new();
+        reg.register(factory()).unwrap();
+        let snap = SystemSnapshot::default();
+        let ctx = UpdateContext { now: Local::now(), system: &snap };
+        let mut host = WidgetHost::new();
+        assert!(host.load(&reg, specs, &ctx, Instant::now()).is_empty());
+        (reg, host)
+    }
+
+    fn order(host: &WidgetHost) -> Vec<String> {
+        host.specs().into_iter().map(|s| s.instance_id).collect()
     }
 
     #[test]
@@ -256,13 +483,79 @@ mod tests {
         host.load(&reg, &[spec("a", "one")], &ctx, t0);
 
         assert_eq!(host.next_deadline(), Some(t0 + Duration::from_secs(1)));
-        // Not due yet: nothing happens.
         assert!(host.tick(t0 + Duration::from_millis(500), &ctx).is_empty());
-        // Due, but the dummy's view does not change -> no UI update.
         assert!(host.tick(t0 + Duration::from_secs(1), &ctx).is_empty());
         assert_eq!(host.next_deadline(), Some(t0 + Duration::from_secs(2)));
-        // After a long suspend the next deadline is in the future, no burst.
         host.tick(t0 + Duration::from_secs(100), &ctx);
         assert_eq!(host.next_deadline(), Some(t0 + Duration::from_secs(101)));
+    }
+
+    #[test]
+    fn add_remove_and_unique_ids() {
+        let (reg, mut host) = setup(&[spec("test.dummy#4", "a")]);
+        let snap = SystemSnapshot::default();
+        let ctx = UpdateContext { now: Local::now(), system: &snap };
+        let id = host.add(&reg, "test.dummy", &ctx, Instant::now()).unwrap();
+        assert_eq!(id, "test.dummy#5");
+        assert_eq!(host.len(), 2);
+        assert!(matches!(host.add(&reg, "nope", &ctx, Instant::now()), Err(HostError::Registry(_))));
+        host.remove(&id).unwrap();
+        assert_eq!(host.remove(&id), Err(HostError::UnknownInstance(id)));
+        assert_eq!(host.len(), 1);
+    }
+
+    #[test]
+    fn capacity_is_enforced() {
+        let specs: Vec<_> = (0..MAX_INSTANCES).map(|i| spec(&format!("x#{i}"), "a")).collect();
+        let (reg, mut host) = setup(&specs);
+        let snap = SystemSnapshot::default();
+        let ctx = UpdateContext { now: Local::now(), system: &snap };
+        assert_eq!(host.add(&reg, "test.dummy", &ctx, Instant::now()), Err(HostError::Full(MAX_INSTANCES)));
+    }
+
+    #[test]
+    fn move_visible_skips_hidden_widgets() {
+        let mut hidden = spec("h", "h");
+        hidden.visible = false;
+        let (_, mut host) = setup(&[spec("a", "a"), hidden, spec("b", "b"), spec("c", "c")]);
+        // visible rows: a b c. Drag a to the end.
+        assert!(host.move_visible(0, 2));
+        assert_eq!(host.layout().iter().map(|e| e.instance_id.as_str()).collect::<Vec<_>>(), ["b", "c", "a"]);
+        // Drag a back to the front.
+        assert!(host.move_visible(2, 0));
+        assert_eq!(host.layout().iter().map(|e| e.instance_id.as_str()).collect::<Vec<_>>(), ["a", "b", "c"]);
+        // Middle move.
+        assert!(host.move_visible(2, 1));
+        assert_eq!(host.layout().iter().map(|e| e.instance_id.as_str()).collect::<Vec<_>>(), ["a", "c", "b"]);
+        assert!(!host.move_visible(1, 1), "no-op");
+        assert!(!host.move_visible(9, 0), "out of range");
+        assert_eq!(order(&host).len(), 4, "hidden widget kept");
+    }
+
+    #[test]
+    fn move_to_size_and_visibility() {
+        let (_, mut host) = setup(&[spec("a", "a"), spec("b", "b"), spec("c", "c")]);
+        host.move_to("c", 0).unwrap();
+        assert_eq!(order(&host), ["c", "a", "b"]);
+        host.move_to("c", 99).unwrap();
+        assert_eq!(order(&host), ["a", "b", "c"]);
+        assert_eq!(host.set_size("a", WidgetSize::Large), Ok(true));
+        assert_eq!(host.set_size("a", WidgetSize::Large), Ok(false));
+        assert_eq!(host.set_visible("b", false), Ok(true));
+        assert_eq!(host.len(), 2);
+        assert_eq!(host.instances().len(), 3);
+        assert_eq!(host.instances()[0].size, WidgetSize::Large);
+    }
+
+    #[test]
+    fn configure_field_validates_and_rolls_back() {
+        let (_, mut host) = setup(&[spec("a", "one")]);
+        let snap = SystemSnapshot::default();
+        let ctx = UpdateContext { now: Local::now(), system: &snap };
+        host.configure_field("a", "label", serde_json::json!("two"), &ctx).unwrap();
+        assert_eq!(host.layout()[0].view.compact, "two");
+        assert!(host.configure_field("a", "label", serde_json::json!(5), &ctx).is_err());
+        assert_eq!(host.instances()[0].config["label"], "two", "rolled back");
+        assert!(host.configure_field("a", "bogus", serde_json::json!(1), &ctx).is_err());
     }
 }

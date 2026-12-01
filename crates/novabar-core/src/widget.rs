@@ -120,6 +120,63 @@ pub struct WidgetView {
     pub health: Health,
     /// Recent values in 0..=1 for a sparkline (oldest first). Empty = no sparkline.
     pub history: Vec<f32>,
+    /// Card body. `Metric` uses the fields above; the others carry their own data.
+    pub body: WidgetBody,
+}
+
+/// The layout primitive an expanded card uses. Widgets (including future
+/// plugins) compose from this fixed vocabulary, so the UI can draw any widget
+/// without knowing about it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum WidgetBody {
+    /// Value, detail, sparkline and progress bar.
+    #[default]
+    Metric,
+    Calendar(CalendarView),
+    /// Checkable, removable items with an "add" input.
+    List(ListView),
+    /// Free-form editable text.
+    Text(TextView),
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CalendarView {
+    /// e.g. "December 2026"
+    pub title: String,
+    /// Seven short weekday labels in display order.
+    pub weekdays: Vec<String>,
+    /// Always 42 cells (6 weeks) so the card height never jumps.
+    pub days: Vec<CalendarDay>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CalendarDay {
+    pub label: String,
+    pub in_month: bool,
+    pub today: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ListView {
+    pub items: Vec<ListItem>,
+    pub placeholder: String,
+    /// When false the UI hides the add-item input (e.g. list is full).
+    pub can_add: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ListItem {
+    /// Stable id within this widget instance (fits in an i32 for the UI).
+    pub id: i32,
+    pub text: String,
+    pub done: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TextView {
+    pub text: String,
+    pub placeholder: String,
+    pub max_chars: usize,
 }
 
 /// User interaction routed from the UI to a widget.
@@ -129,6 +186,47 @@ pub enum WidgetAction {
     Activate,
     /// Named secondary action declared by the widget.
     Named(String),
+    /// Previous/next page (e.g. calendar month).
+    Navigate(i32),
+    AddItem(String),
+    ToggleItem(i32),
+    RemoveItem(i32),
+    SetText(String),
+}
+
+/// What an action changed, so the host knows what to persist.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ActionOutcome {
+    /// The view may have changed.
+    pub view: bool,
+    /// Configuration changed (persist `config()`).
+    pub config: bool,
+    /// User data changed (persist `state()`).
+    pub state: bool,
+}
+
+impl ActionOutcome {
+    pub const NONE: Self = Self { view: false, config: false, state: false };
+    pub const VIEW: Self = Self { view: true, config: false, state: false };
+    pub const CONFIG: Self = Self { view: true, config: true, state: false };
+    pub const STATE: Self = Self { view: true, config: false, state: true };
+}
+
+/// One user-editable configuration option, rendered generically by the gallery.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConfigField {
+    /// Key in the widget's JSON config object.
+    pub key: &'static str,
+    pub label: &'static str,
+    pub kind: ConfigFieldKind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ConfigFieldKind {
+    Bool,
+    /// Stored as the selected option's `value` string.
+    Choice(&'static [(&'static str, &'static str)]),
+    Number { min: f64, max: f64, step: f64 },
 }
 
 /// Data available to a widget during [`Widget::update`].
@@ -185,8 +283,25 @@ pub trait Widget: Send {
     /// Current configuration, for persistence.
     fn config(&self) -> serde_json::Value;
 
-    /// Handle a user interaction. Return `true` if the view may have changed.
-    fn on_action(&mut self, _action: &WidgetAction) -> bool {
-        false
+    /// Options the user may edit; keys must exist in [`Widget::config`].
+    fn config_schema(&self) -> Vec<ConfigField> {
+        Vec::new()
+    }
+
+    /// User data owned by this instance (notes text, to-do items...).
+    /// Persisted separately from configuration. `None` = stateless widget.
+    fn state(&self) -> Option<serde_json::Value> {
+        None
+    }
+
+    /// Restore user data saved by [`Widget::state`]. Input is untrusted; a
+    /// widget must validate it and may ignore what it cannot use.
+    fn restore_state(&mut self, _state: &serde_json::Value) -> Result<(), ConfigError> {
+        Ok(())
+    }
+
+    /// Handle a user interaction.
+    fn on_action(&mut self, _action: &WidgetAction) -> ActionOutcome {
+        ActionOutcome::NONE
     }
 }

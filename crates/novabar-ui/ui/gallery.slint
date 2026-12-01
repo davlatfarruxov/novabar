@@ -1,0 +1,577 @@
+// Widget gallery: browse/search the catalog with live previews, and manage the
+// widgets placed in the dock (order, size, visibility, settings, removal).
+
+import { Palette, Metrics } from "theme.slint";
+import { WidgetData, Icon, IconButton, Glyphs, Card } from "components.slint";
+
+export struct CategoryData {
+    label: string,
+    index: int,          // -1 = all
+    count: int,
+}
+
+export struct ConfigFieldData {
+    key: string,
+    label: string,
+    kind: int,           // 0 bool, 1 choice, 2 number
+    bool-value: bool,
+    choice-labels: [string],
+    choice-values: [string],
+    choice-index: int,
+    number-value: float,
+    min: float,
+    max: float,
+    step: float,
+}
+
+export struct InstanceData {
+    instance-id: string,
+    name: string,
+    icon: string,
+    size: int,           // 0 small, 1 medium, 2 large
+    visible: bool,
+    fields: [ConfigFieldData],
+    first: bool,
+    last: bool,
+}
+
+export struct CatalogItem {
+    kind: string,
+    name: string,
+    description: string,
+    category-label: string,
+    icon: string,
+    preview: WidgetData,
+    in-dock: int,
+}
+
+global GalleryGlyphs {
+    out property <string> search: "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13 M15.5 15.5L20 20";
+    out property <string> eye: "M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5";
+    out property <string> eye-off: "M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z M4 4l16 16";
+    out property <string> gear: "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6 M12 3v2.5 M12 18.5V21 M3 12h2.5 M18.5 12H21 M5.6 5.6l1.8 1.8 M16.6 16.6l1.8 1.8 M5.6 18.4l1.8-1.8 M16.6 7.4l1.8-1.8";
+    out property <string> trash: "M5 7h14 M10 7V5h4v2 M7 7l1 12h8l1-12";
+}
+
+component Pill inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    in property <int> badge: -1;
+    callback clicked();
+    height: 28px;
+    width: row.preferred-width;
+    border-radius: 14px;
+    background: selected ? Palette.accent : (ta.has-hover ? Palette.surface-raised.mix(Palette.highlight, 0.5) : Palette.surface-raised);
+    border-width: selected ? 0px : 1px;
+    border-color: Palette.border;
+    accessible-role: button;
+    accessible-label: label;
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    row := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        Text {
+            text: root.label;
+            font-size: 12px;
+            font-weight: 600;
+            color: root.selected ? #ffffff : Palette.text;
+            vertical-alignment: center;
+        }
+        if root.badge >= 0: Text {
+            text: root.badge;
+            font-size: 11px;
+            color: root.selected ? #ffffffcc : Palette.text-muted;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component Button inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 30px;
+    width: max(72px, txt.preferred-width + 28px);
+    border-radius: 9px;
+    opacity: enabled ? 1 : 0.45;
+    background: primary
+        ? (ta.has-hover ? Palette.accent.brighter(0.15) : Palette.accent)
+        : (ta.has-hover ? Palette.surface-raised.mix(Palette.highlight, 0.5) : Palette.surface-raised);
+    border-width: primary ? 0px : 1px;
+    border-color: Palette.border;
+    accessible-role: button;
+    accessible-label: label;
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    txt := Text {
+        text: root.label;
+        font-size: 12px;
+        font-weight: 600;
+        color: root.primary ? #ffffff : Palette.text;
+    }
+}
+
+component Switch inherits Rectangle {
+    in property <bool> checked;
+    callback toggled(bool);
+    width: 34px;
+    height: 20px;
+    border-radius: 10px;
+    background: checked ? Palette.accent : Palette.track;
+    border-width: checked ? 0px : 1px;
+    border-color: Palette.border;
+    animate background { duration: 150ms; }
+    accessible-role: checkbox;
+    accessible-checked: checked;
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+    Rectangle {
+        x: root.checked ? parent.width - self.width - 3px : 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: root.checked ? #ffffff : Palette.text-muted;
+        animate x { duration: 150ms; easing: ease-out; }
+    }
+}
+
+component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in property <int> selected;
+    callback chosen(int);
+    height: 26px;
+    width: seg.preferred-width;
+    border-radius: 8px;
+    background: Palette.track;
+    seg := HorizontalLayout {
+        padding: 2px;
+        spacing: 2px;
+        for o[i] in root.options: Rectangle {
+            width: max(30px, t.preferred-width + 16px);
+            border-radius: 6px;
+            background: i == root.selected ? Palette.surface : (ta.has-hover ? Palette.surface-raised : transparent);
+            drop-shadow-blur: i == root.selected ? 3px : 0px;
+            drop-shadow-color: Palette.shadow.with-alpha(0.25);
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.chosen(i); }
+            }
+            t := Text {
+                text: o;
+                font-size: 11px;
+                font-weight: i == root.selected ? 700 : 500;
+                color: i == root.selected ? Palette.text : Palette.text-muted;
+            }
+        }
+    }
+}
+
+component Stepper inherits HorizontalLayout {
+    in property <float> value;
+    in property <float> lo;
+    in property <float> hi;
+    in property <float> step;
+    callback changed-to(float);
+    spacing: 4px;
+    IconButton {
+        icon: "M6 12h12";
+        size: 22px;
+        tooltip: "Decrease";
+        enabled: root.value > root.lo;
+        clicked => { root.changed-to(max(root.lo, root.value - root.step)); }
+    }
+    Text {
+        min-width: 34px;
+        text: round(root.value * 10) / 10;
+        font-size: 12px;
+        font-weight: 600;
+        color: Palette.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    IconButton {
+        icon: Glyphs.plus;
+        size: 22px;
+        tooltip: "Increase";
+        enabled: root.value < root.hi;
+        clicked => { root.changed-to(min(root.hi, root.value + root.step)); }
+    }
+}
+
+component SettingRow inherits HorizontalLayout {
+    in property <string> label;
+    min-height: 28px;
+    spacing: 8px;
+    Text {
+        text: root.label;
+        font-size: 12px;
+        color: Palette.text-muted;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+        overflow: elide;
+    }
+    @children
+}
+
+component InstanceRow inherits Rectangle {
+    in property <InstanceData> data;
+    callback move(int);
+    callback remove();
+    callback set-size(int);
+    callback set-visible(bool);
+    callback set-bool(string, bool);
+    callback set-choice(string, string);
+    callback set-number(string, float);
+    property <bool> open;
+
+    border-radius: 12px;
+    background: Palette.surface-raised;
+    border-width: 1px;
+    border-color: open ? Palette.accent.with-alpha(0.5) : Palette.border;
+    height: col.preferred-height;
+
+    col := VerticalLayout {
+        padding: 8px;
+        padding-left: 10px;
+        spacing: 6px;
+        HorizontalLayout {
+            height: 26px;
+            spacing: 4px;
+            Icon {
+                commands: data.icon;
+                width: 16px;
+                height: 16px;
+                y: (parent.height - self.height) / 2;
+                tint: data.visible ? Palette.text : Palette.text-muted;
+            }
+            Rectangle { width: 4px; }
+            Text {
+                text: data.name;
+                font-size: 13px;
+                font-weight: 600;
+                color: data.visible ? Palette.text : Palette.text-muted;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            if !data.visible: Text {
+                text: "Hidden";
+                font-size: 11px;
+                color: Palette.text-muted;
+                vertical-alignment: center;
+            }
+            IconButton { icon: Glyphs.chevron-up; tooltip: "Move left"; enabled: !data.first; clicked => { root.move(-1); } }
+            IconButton { icon: Glyphs.chevron-down; tooltip: "Move right"; enabled: !data.last; clicked => { root.move(1); } }
+            IconButton {
+                icon: data.visible ? GalleryGlyphs.eye : GalleryGlyphs.eye-off;
+                tooltip: data.visible ? "Hide from dock" : "Show in dock";
+                clicked => { root.set-visible(!data.visible); }
+            }
+            IconButton { icon: GalleryGlyphs.gear; tooltip: "Settings"; clicked => { root.open = !root.open; } }
+            IconButton { icon: GalleryGlyphs.trash; tooltip: "Remove from dock"; clicked => { root.remove(); } }
+        }
+        if root.open: VerticalLayout {
+            padding-left: 22px;
+            padding-right: 4px;
+            spacing: 2px;
+            SettingRow {
+                label: "Size";
+                Segmented {
+                    options: ["S", "M", "L"];
+                    selected: data.size;
+                    chosen(i) => { root.set-size(i); }
+                }
+            }
+            for f in data.fields: SettingRow {
+                label: f.label;
+                if f.kind == 0: Switch {
+                    checked: f.bool-value;
+                    y: (parent.height - self.height) / 2;
+                    toggled(v) => { root.set-bool(f.key, v); }
+                }
+                if f.kind == 1: Segmented {
+                    options: f.choice-labels;
+                    selected: f.choice-index;
+                    chosen(i) => { root.set-choice(f.key, f.choice-values[i]); }
+                }
+                if f.kind == 2: Stepper {
+                    value: f.number-value;
+                    lo: f.min;
+                    hi: f.max;
+                    step: f.step;
+                    changed-to(v) => { root.set-number(f.key, v); }
+                }
+            }
+            if data.fields.length == 0: Text {
+                text: "No other settings";
+                font-size: 11px;
+                color: Palette.text-muted;
+            }
+        }
+    }
+}
+
+component Tile inherits Rectangle {
+    in property <CatalogItem> item;
+    in property <bool> can-add;
+    callback add();
+    border-radius: 16px;
+    background: ta.has-hover ? Palette.surface-raised.mix(Palette.highlight, 0.7) : Palette.surface-raised;
+    border-width: 1px;
+    border-color: Palette.border;
+    ta := TouchArea {}
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        // Live preview: the real card, rendered with current data, not clickable.
+        Rectangle {
+            height: Metrics.card-height;
+            Card {
+                data: root.item.preview;
+                interactive: false;
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Text {
+                    text: root.item.name;
+                    font-size: 14px;
+                    font-weight: 700;
+                    color: Palette.text;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.item.category-label + (root.item.in-dock > 0 ? " · in dock" + (root.item.in-dock > 1 ? " ×" + root.item.in-dock : "") : "");
+                    font-size: 11px;
+                    color: Palette.text-muted;
+                    overflow: elide;
+                }
+            }
+            Button {
+                label: root.item.in-dock > 0 ? "Add another" : "Add";
+                primary: root.item.in-dock == 0;
+                enabled: root.can-add;
+                y: (parent.height - self.height) / 2;
+                clicked => { root.add(); }
+            }
+        }
+        Text {
+            text: root.item.description;
+            font-size: 12px;
+            color: Palette.text-muted;
+            wrap: word-wrap;
+            vertical-stretch: 1;
+        }
+    }
+}
+
+export component GalleryWindow inherits Window {
+    title: "NovaBar · Widgets";
+    preferred-width: 1080px;
+    preferred-height: 700px;
+    min-width: 760px;
+    min-height: 480px;
+    background: Palette.dark ? #12131b : #f2f2f7;
+    default-font-family: "Segoe UI Variable Text";
+
+    in property <[CategoryData]> categories;
+    in-out property <int> selected-category: -1;
+    in property <[CatalogItem]> catalog;
+    in property <[InstanceData]> instances;
+    in property <string> status;
+    in property <bool> can-add: true;
+    in-out property <string> search;
+
+    callback search-changed(string);
+    callback category-selected(int);
+    callback add-widget(string);
+    callback remove-widget(string);
+    callback move-widget(string, int);
+    callback set-size(string, int);
+    callback set-visible(string, bool);
+    callback set-bool(string, string, bool);
+    callback set-choice(string, string, string);
+    callback set-number(string, string, float);
+
+    HorizontalLayout {
+        // ---- catalog ----------------------------------------------------
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding: 22px;
+            spacing: 14px;
+            HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    spacing: 2px;
+                    Text {
+                        text: "Widget gallery";
+                        font-size: 22px;
+                        font-weight: 700;
+                        color: Palette.text;
+                    }
+                    Text {
+                        text: "Pick widgets for your dock. Previews show live data.";
+                        font-size: 12px;
+                        color: Palette.text-muted;
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Rectangle {
+                    width: 260px;
+                    height: 34px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 10px;
+                    background: Palette.surface-raised;
+                    border-width: 1px;
+                    border-color: search-input.has-focus ? Palette.accent : Palette.border;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 8px;
+                        Icon {
+                            commands: GalleryGlyphs.search;
+                            width: 15px;
+                            height: 15px;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        Rectangle {
+                            search-input := TextInput {
+                                width: 100%;
+                                height: 100%;
+                                text <=> root.search;
+                                single-line: true;
+                                font-size: 13px;
+                                color: Palette.text;
+                                vertical-alignment: center;
+                                accessible-label: "Search widgets";
+                                edited => { root.search-changed(self.text); }
+                            }
+                            if root.search == "": Text {
+                                x: 0;
+                                height: 100%;
+                                text: "Search widgets";
+                                font-size: 13px;
+                                color: Palette.text-muted;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for c in root.categories: Pill {
+                    label: c.label;
+                    badge: c.count;
+                    selected: c.index == root.selected-category;
+                    clicked => {
+                        root.selected-category = c.index;
+                        root.category-selected(c.index);
+                    }
+                }
+            }
+
+            if root.status != "": Text {
+                text: root.status;
+                font-size: 12px;
+                color: Palette.warning;
+            }
+
+            grid-flick := Flickable {
+                vertical-stretch: 1;
+                property <length> tile-w: 260px;
+                property <length> tile-h: Metrics.card-height + 128px;
+                property <length> gap: 14px;
+                property <int> cols: max(1, floor((self.width + self.gap) / (self.tile-w + self.gap)));
+                content-height: max(self.height, ceil(root.catalog.length / self.cols) * (self.tile-h + self.gap));
+                for item[i] in root.catalog: Tile {
+                    x: mod(i, grid-flick.cols) * (grid-flick.tile-w + grid-flick.gap);
+                    y: floor(i / grid-flick.cols) * (grid-flick.tile-h + grid-flick.gap);
+                    width: grid-flick.tile-w;
+                    height: grid-flick.tile-h;
+                    item: item;
+                    can-add: root.can-add;
+                    add => { root.add-widget(item.kind); }
+                }
+                if root.catalog.length == 0: Text {
+                    y: 20px;
+                    text: root.search != "" ? "No widgets match “" + root.search + "”." : "No widgets in this category yet. More arrive with upcoming releases.";
+                    font-size: 13px;
+                    color: Palette.text-muted;
+                }
+            }
+        }
+
+        // ---- in your dock -----------------------------------------------
+        Rectangle {
+            width: 360px;
+            background: Palette.dark ? #191a24 : #e9e9f0;
+            border-width: 0px;
+            VerticalLayout {
+                padding: 20px;
+                padding-top: 26px;
+                spacing: 12px;
+                HorizontalLayout {
+                    Text {
+                        text: "In your dock";
+                        font-size: 16px;
+                        font-weight: 700;
+                        color: Palette.text;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: root.instances.length;
+                        font-size: 13px;
+                        color: Palette.text-muted;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    text: "Drag cards in the dock to reorder, or use the arrows here.";
+                    font-size: 11px;
+                    color: Palette.text-muted;
+                    wrap: word-wrap;
+                }
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: max(self.height, list.preferred-height);
+                    list := VerticalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        for inst in root.instances: InstanceRow {
+                            data: inst;
+                            move(d) => { root.move-widget(inst.instance-id, d); }
+                            remove => { root.remove-widget(inst.instance-id); }
+                            set-size(s) => { root.set-size(inst.instance-id, s); }
+                            set-visible(v) => { root.set-visible(inst.instance-id, v); }
+                            set-bool(k, v) => { root.set-bool(inst.instance-id, k, v); }
+                            set-choice(k, v) => { root.set-choice(inst.instance-id, k, v); }
+                            set-number(k, v) => { root.set-number(inst.instance-id, k, v); }
+                        }
+                        if root.instances.length == 0: Text {
+                            text: "Your dock is empty. Add a widget from the gallery.";
+                            font-size: 12px;
+                            color: Palette.text-muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

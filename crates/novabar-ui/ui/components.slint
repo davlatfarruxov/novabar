@@ -1,0 +1,569 @@
+// Shared building blocks: data structs, icons, compact chip and the widget card
+// with its four body types. Used by both the dock and the widget gallery.
+
+import { Palette, Metrics } from "theme.slint";
+
+export struct CalDayData {
+    label: string,
+    in-month: bool,
+    today: bool,
+}
+
+export struct ListItemData {
+    id: int,
+    text: string,
+    done: bool,
+}
+
+export struct WidgetData {
+    instance-id: string,
+    icon: string,          // SVG path data, 24x24 viewbox
+    compact: string,
+    title: string,
+    value: string,
+    detail: string,
+    progress: float,
+    has-progress: bool,
+    health: int,           // 0 normal, 1 warning, 2 critical, 3 unsupported, 4 pending
+    spark-line: string,    // SVG path, 100x32 viewbox, empty = none
+    spark-area: string,
+    card-width: length,
+    body: int,             // 0 metric, 1 calendar, 2 list, 3 text
+    cal-title: string,
+    cal-weekdays: [string],
+    cal-days: [CalDayData],
+    items: [ListItemData],
+    placeholder: string,
+    can-add: bool,
+    text: string,
+}
+
+export component Orb inherits Rectangle {
+    in property <length> size: 22px;
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: @radial-gradient(circle, Palette.accent-alt 0%, Palette.accent 75%);
+    Rectangle {
+        x: parent.width * 0.22;
+        y: parent.height * 0.16;
+        width: parent.width * 0.38;
+        height: parent.height * 0.3;
+        border-radius: self.height / 2;
+        background: #ffffff66;
+    }
+}
+
+export component Icon inherits Path {
+    in property <color> tint: Palette.text-muted;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: tint;
+    stroke-width: 1.7px;
+    fill: transparent;
+}
+
+// Small round icon button (chevrons, close, +).
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <length> size: 22px;
+    in property <bool> enabled: true;
+    in property <string> tooltip;
+    callback clicked();
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: ta.has-hover && enabled ? Palette.surface-raised.mix(Palette.highlight, 0.5) : transparent;
+    opacity: enabled ? 1 : 0.35;
+    accessible-role: button;
+    accessible-label: tooltip;
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        commands: root.icon;
+        width: root.size * 0.62;
+        height: root.size * 0.62;
+        tint: ta.has-hover ? Palette.text : Palette.text-muted;
+    }
+}
+
+export global Glyphs {
+    out property <string> chevron-left: "M14.5 6L8.5 12l6 6";
+    out property <string> chevron-right: "M9.5 6l6 6-6 6";
+    out property <string> chevron-up: "M6 14.5l6-6 6 6";
+    out property <string> chevron-down: "M6 9.5l6 6 6-6";
+    out property <string> close: "M7 7l10 10 M17 7L7 17";
+    out property <string> plus: "M12 5v14 M5 12h14";
+    out property <string> check: "M6 12.5l4 4 8-9";
+    out property <string> grip: "M9 7h.01 M15 7h.01 M9 12h.01 M15 12h.01 M9 17h.01 M15 17h.01";
+}
+
+export component Chip inherits HorizontalLayout {
+    in property <WidgetData> data;
+    spacing: 6px;
+    alignment: center;
+    Icon {
+        commands: data.icon;
+        width: 15px;
+        height: 15px;
+        y: (parent.height - self.height) / 2;
+        tint: data.health == 0 ? Palette.text-muted : Palette.health-color(data.health);
+    }
+    // Sticky width with hysteresis: grows immediately (snapped to a 14px grid)
+    // but only shrinks when the text is at least two grid steps narrower, so
+    // normal value jitter ("44 B/s" -> "158 B/s") never re-animates the capsule.
+    property <length> text-pref: label.preferred-width;
+    property <length> sticky: 28px;
+    changed text-pref => {
+        if (self.text-pref > self.sticky || self.text-pref < self.sticky - 28px) {
+            self.sticky = max(28px, ceil(self.text-pref / 14px) * 14px);
+        }
+    }
+    init => {
+        self.sticky = max(28px, ceil(label.preferred-width / 14px) * 14px);
+    }
+    label := Text {
+        text: data.compact;
+        color: Palette.health-color(data.health);
+        font-size: 13px;
+        font-weight: 600;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+        width: root.sticky;
+    }
+}
+
+component CardHeader inherits HorizontalLayout {
+    in property <WidgetData> data;
+    in property <string> trailing;
+    height: 16px;
+    spacing: 6px;
+    Icon {
+        commands: data.icon;
+        width: 14px;
+        height: 14px;
+        y: (parent.height - self.height) / 2;
+    }
+    Text {
+        text: data.title;
+        color: Palette.text-muted;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.4px;
+        vertical-alignment: center;
+        overflow: elide;
+        horizontal-stretch: 1;
+    }
+    if trailing != "": Text {
+        text: trailing;
+        color: Palette.text-muted;
+        font-size: 10px;
+        vertical-alignment: center;
+    }
+}
+
+component MetricBody inherits VerticalLayout {
+    in property <WidgetData> data;
+    in property <bool> animate-bars;
+    spacing: 2px;
+    CardHeader { data: data; }
+    Text {
+        text: data.value;
+        color: Palette.health-color(data.health);
+        font-size: data.value.character-count > 9 ? 19px : 24px;
+        font-weight: 700;
+        overflow: elide;
+    }
+    Text {
+        text: data.detail;
+        color: Palette.text-muted;
+        font-size: 11px;
+        overflow: elide;
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        min-height: 22px;
+        if data.spark-line != "": Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: 100;
+            viewbox-height: 32;
+            commands: data.spark-area;
+            fill: @linear-gradient(180deg, Palette.accent.with-alpha(0.32) 0%, Palette.accent.with-alpha(0.0) 100%);
+            stroke: transparent;
+        }
+        if data.spark-line != "": Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: 100;
+            viewbox-height: 32;
+            commands: data.spark-line;
+            stroke: data.health == 0 ? Palette.accent : Palette.health-color(data.health);
+            stroke-width: 1.6px;
+            fill: transparent;
+        }
+    }
+    if data.has-progress: Rectangle {
+        height: 4px;
+        border-radius: 2px;
+        background: Palette.track;
+        Rectangle {
+            x: 0;
+            width: parent.width * clamp(data.progress, 0, 1);
+            height: 100%;
+            border-radius: 2px;
+            background: Palette.bar-color(data.health);
+            // Only animate while visible: hidden cards must not cost frames.
+            animate width { duration: root.animate-bars ? 280ms : 0ms; easing: ease-out; }
+        }
+    }
+}
+
+component CalendarBody inherits VerticalLayout {
+    in property <WidgetData> data;
+    in property <bool> interactive;
+    callback navigate(int);
+    callback today();
+    spacing: 3px;
+    HorizontalLayout {
+        height: 18px;
+        spacing: 2px;
+        Icon {
+            commands: data.icon;
+            width: 14px;
+            height: 14px;
+            y: (parent.height - self.height) / 2;
+        }
+        Rectangle { width: 4px; }
+        title-ta := TouchArea {
+            enabled: root.interactive;
+            mouse-cursor: pointer;
+            clicked => { root.today(); }
+            horizontal-stretch: 1;
+            Text {
+                width: 100%;
+                text: data.cal-title;
+                color: title-ta.has-hover ? Palette.text : Palette.text-muted;
+                font-size: 11px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        IconButton {
+            icon: Glyphs.chevron-left;
+            size: 18px;
+            enabled: root.interactive;
+            tooltip: "Previous month";
+            clicked => { root.navigate(-1); }
+        }
+        IconButton {
+            icon: Glyphs.chevron-right;
+            size: 18px;
+            enabled: root.interactive;
+            tooltip: "Next month";
+            clicked => { root.navigate(1); }
+        }
+    }
+    grid := Rectangle {
+        vertical-stretch: 1;
+        property <length> cell-w: self.width / 7;
+        property <length> cell-h: self.height / 7;
+        for wd[i] in data.cal-weekdays: Text {
+            x: i * grid.cell-w;
+            y: 0;
+            width: grid.cell-w;
+            height: grid.cell-h;
+            text: wd;
+            color: Palette.text-muted;
+            font-size: 9px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        for d[i] in data.cal-days: Rectangle {
+            x: mod(i, 7) * grid.cell-w;
+            y: (floor(i / 7) + 1) * grid.cell-h;
+            width: grid.cell-w;
+            height: grid.cell-h;
+            if d.today: Rectangle {
+                width: min(parent.width, parent.height + 6px);
+                height: parent.height;
+                border-radius: self.height / 2;
+                background: @linear-gradient(135deg, Palette.accent 0%, Palette.accent-alt 100%);
+            }
+            Text {
+                text: d.label;
+                font-size: 10px;
+                font-weight: d.today ? 700 : 400;
+                color: d.today ? #ffffff : (d.in-month ? Palette.text : Palette.text-muted.with-alpha(0.55));
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+component Checkbox inherits Rectangle {
+    in property <bool> checked;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    border-width: checked ? 0px : 1.4px;
+    border-color: Palette.text-muted;
+    background: checked ? Palette.accent : transparent;
+    if checked: Icon {
+        commands: Glyphs.check;
+        width: 12px;
+        height: 12px;
+        tint: #ffffff;
+        stroke-width: 2px;
+    }
+}
+
+component ListBody inherits VerticalLayout {
+    in property <WidgetData> data;
+    in property <bool> interactive;
+    callback item-added(string);
+    callback item-toggled(int);
+    callback item-removed(int);
+    callback editing-changed(bool);
+    spacing: 4px;
+    CardHeader { data: data; trailing: data.detail; }
+    Flickable {
+        vertical-stretch: 1;
+        content-height: max(self.height, items.preferred-height);
+        items := VerticalLayout {
+            alignment: start;
+            spacing: 1px;
+            for item in data.items: row := Rectangle {
+                height: 20px;
+                border-radius: 6px;
+                background: row-ta.has-hover && root.interactive ? Palette.surface-raised : transparent;
+                row-ta := TouchArea {
+                    enabled: root.interactive;
+                    mouse-cursor: pointer;
+                    clicked => { root.item-toggled(item.id); }
+                }
+                HorizontalLayout {
+                    padding-left: 2px;
+                    padding-right: 2px;
+                    spacing: 7px;
+                    Checkbox {
+                        checked: item.done;
+                        y: (parent.height - self.height) / 2;
+                    }
+                    Text {
+                        text: item.text;
+                        font-size: 11px;
+                        color: item.done ? Palette.text-muted : Palette.text;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    if row-ta.has-hover && root.interactive: IconButton {
+                        icon: Glyphs.close;
+                        size: 16px;
+                        tooltip: "Remove task";
+                        y: (parent.height - self.height) / 2;
+                        clicked => { root.item-removed(item.id); }
+                    }
+                }
+            }
+            if data.items.length == 0: Text {
+                text: "Nothing yet";
+                font-size: 11px;
+                color: Palette.text-muted;
+            }
+        }
+    }
+    if data.can-add: Rectangle {
+        height: 22px;
+        border-radius: 7px;
+        background: Palette.track;
+        border-width: input.has-focus ? 1px : 0px;
+        border-color: Palette.accent;
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 6px;
+            spacing: 5px;
+            Icon {
+                commands: Glyphs.plus;
+                width: 11px;
+                height: 11px;
+                y: (parent.height - self.height) / 2;
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                input := TextInput {
+                    width: 100%;
+                    height: 100%;
+                    enabled: root.interactive;
+                    single-line: true;
+                    font-size: 11px;
+                    color: Palette.text;
+                    selection-background-color: Palette.accent.with-alpha(0.4);
+                    vertical-alignment: center;
+                    accessible-label: data.placeholder;
+                    changed has-focus => { root.editing-changed(self.has-focus); }
+                    accepted => {
+                        root.item-added(self.text);
+                        self.text = "";
+                    }
+                }
+                if input.text == "": Text {
+                    x: 0;
+                    text: data.placeholder;
+                    font-size: 11px;
+                    color: Palette.text-muted;
+                    vertical-alignment: center;
+                    height: 100%;
+                }
+            }
+        }
+    }
+}
+
+component TextBody inherits VerticalLayout {
+    in property <WidgetData> data;
+    in property <bool> interactive;
+    callback text-edited(string);
+    callback editing-changed(bool);
+    spacing: 4px;
+    CardHeader { data: data; trailing: data.detail; }
+    Rectangle {
+        vertical-stretch: 1;
+        border-radius: 8px;
+        background: editor.has-focus ? Palette.track : transparent;
+        flick := Flickable {
+            x: 4px;
+            width: parent.width - 8px;
+            content-height: max(self.height, editor.preferred-height);
+            editor := TextInput {
+                width: 100%;
+                height: max(flick.height, self.preferred-height);
+                enabled: root.interactive;
+                text: data.text;
+                single-line: false;
+                wrap: word-wrap;
+                font-size: 12px;
+                color: Palette.text;
+                selection-background-color: Palette.accent.with-alpha(0.4);
+                accessible-label: "Note";
+                changed has-focus => { root.editing-changed(self.has-focus); }
+                edited => { root.text-edited(self.text); }
+            }
+            if editor.text == "": Text {
+                x: 0;
+                y: 0;
+                text: data.placeholder;
+                font-size: 12px;
+                color: Palette.text-muted;
+            }
+        }
+    }
+}
+
+export component Card inherits Rectangle {
+    in property <WidgetData> data;
+    in property <bool> interactive;
+    in property <bool> draggable: interactive;
+    callback activated();
+    callback navigate(int);
+    callback item-added(string);
+    callback item-toggled(int);
+    callback item-removed(int);
+    callback text-edited(string);
+    callback editing-changed(bool);
+    // Drag-to-reorder: `left` is the card's would-be x in its parent's coordinates.
+    callback drag-started();
+    callback drag-moved(length);
+    callback drag-ended();
+
+    property <length> press-x;
+    property <bool> drag-active;
+    property <bool> moved-past-threshold;
+
+    width: data.card-width;
+    height: Metrics.card-height;
+    border-radius: 18px;
+    background: touch.has-hover && interactive && data.body == 0 ? Palette.surface-raised.mix(Palette.highlight, 0.6) : Palette.surface-raised;
+    border-width: 1px;
+    border-color: Palette.border;
+    animate background { duration: 160ms; }
+
+    // Behind the body: catches clicks and drags on non-interactive parts.
+    touch := TouchArea {
+        enabled: interactive;
+        mouse-cursor: root.drag-active ? MouseCursor.grabbing : (data.body == 0 ? MouseCursor.pointer : MouseCursor.default);
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                root.press-x = self.mouse-x;
+                root.moved-past-threshold = false;
+            }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up && root.drag-active) {
+                root.drag-active = false;
+                root.drag-ended();
+            }
+        }
+        moved => {
+            if (self.pressed && root.draggable) {
+                if (!root.moved-past-threshold && abs(self.mouse-x - root.press-x) > 6px) {
+                    root.moved-past-threshold = true;
+                    root.drag-active = true;
+                    root.drag-started();
+                }
+                if (root.drag-active) {
+                    root.drag-moved(root.x + self.mouse-x - root.press-x);
+                }
+            }
+        }
+        clicked => {
+            if (!root.moved-past-threshold) {
+                root.activated();
+            }
+        }
+    }
+
+    Rectangle {
+        x: 12px;
+        y: 12px;
+        width: parent.width - 24px;
+        height: parent.height - 22px;
+        if data.body == 0: MetricBody {
+            width: 100%;
+            height: 100%;
+            data: root.data;
+            animate-bars: root.interactive;
+        }
+        if data.body == 1: CalendarBody {
+            width: 100%;
+            height: 100%;
+            data: root.data;
+            interactive: root.interactive;
+            navigate(d) => { root.navigate(d); }
+            today => { root.activated(); }
+        }
+        if data.body == 2: ListBody {
+            width: 100%;
+            height: 100%;
+            data: root.data;
+            interactive: root.interactive;
+            item-added(t) => { root.item-added(t); }
+            item-toggled(id) => { root.item-toggled(id); }
+            item-removed(id) => { root.item-removed(id); }
+            editing-changed(e) => { root.editing-changed(e); }
+        }
+        if data.body == 3: TextBody {
+            width: 100%;
+            height: 100%;
+            data: root.data;
+            interactive: root.interactive;
+            text-edited(t) => { root.text-edited(t); }
+            editing-changed(e) => { root.editing-changed(e); }
+        }
+    }
+}

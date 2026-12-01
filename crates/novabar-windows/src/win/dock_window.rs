@@ -11,7 +11,7 @@ use windows::Win32::Graphics::Dwm::{
 };
 use windows::Win32::UI::Controls::MARGINS;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOPMOST,
+    GetWindowLongPtrW, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOPMOST,
     SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOWNOACTIVATE,
     WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
@@ -139,5 +139,26 @@ pub fn reassert_topmost(raw_hwnd: isize) {
             0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
         );
+    }
+}
+
+/// Allow or forbid keyboard focus. The dock is normally `WS_EX_NOACTIVATE` so
+/// clicks never steal focus from the user's app; while a text field in the
+/// dock is being edited it must become the foreground window to receive keys.
+pub fn set_keyboard_focusable(raw_hwnd: isize, focusable: bool) {
+    let h = hwnd(raw_hwnd);
+    // SAFETY: style change + activation request on our own window. The user
+    // just clicked into the dock, so the foreground-lock rules permit it.
+    unsafe {
+        let mut ex = GetWindowLongPtrW(h, GWL_EXSTYLE) as u32;
+        if focusable {
+            ex &= !WS_EX_NOACTIVATE.0;
+        } else {
+            ex |= WS_EX_NOACTIVATE.0;
+        }
+        SetWindowLongPtrW(h, GWL_EXSTYLE, ex as isize);
+        if focusable {
+            let _ = SetForegroundWindow(h);
+        }
     }
 }

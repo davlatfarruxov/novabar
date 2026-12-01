@@ -2,7 +2,7 @@
 
 use novabar_core::registry::WidgetFactory;
 use novabar_core::{
-    format, ConfigError, Health, History, Metric, UpdateContext, UpdateTrigger, Widget,
+    format, ConfigError, ConfigField, Health, History, Metric, UpdateContext, UpdateTrigger, Widget,
     WidgetCategory, WidgetDescriptor, WidgetSize, WidgetView,
 };
 
@@ -73,6 +73,7 @@ impl Widget for Cpu {
                 progress: Some(v / 100.0),
                 health: usage_health(v, self.thresholds.warn, self.thresholds.critical),
                 history: self.history.to_vec(),
+                body: novabar_core::WidgetBody::Metric,
             },
             Metric::Pending => WidgetView {
                 compact: "–".into(),
@@ -100,6 +101,10 @@ impl Widget for Cpu {
 
     fn config(&self) -> serde_json::Value {
         serde_json::to_value(self.thresholds).expect("thresholds serialize")
+    }
+
+    fn config_schema(&self) -> Vec<ConfigField> {
+        Thresholds::schema()
     }
 }
 

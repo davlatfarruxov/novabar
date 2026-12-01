@@ -3,17 +3,24 @@
 
 slint::include_modules!();
 
-use novabar_core::host::LayoutEntry;
-use novabar_core::{Health, Rgba, Theme, WidgetView};
-use slint::{Color, ComponentHandle, Model, VecModel};
+use std::rc::Rc;
+
+use novabar_core::host::{InstanceInfo, LayoutEntry};
+use novabar_core::{
+    ConfigFieldKind, Health, Rgba, Theme, WidgetBody, WidgetCategory, WidgetDescriptor,
+    WidgetSize, WidgetView,
+};
+use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 pub use slint;
 
-/// Sparkline viewbox (must match `dock.slint`).
+/// Sparkline viewbox (must match `components.slint`).
 const SPARK_W: f32 = 100.0;
 const SPARK_H: f32 = 32.0;
 /// Keep the stroke inside the viewbox at extremes.
 const SPARK_PAD: f32 = 1.5;
+/// Gap between dock cards (must match `Metrics.card-spacing`).
+pub const CARD_SPACING: f32 = 8.0;
 
 pub fn health_code(h: Health) -> i32 {
     match h {
@@ -45,6 +52,32 @@ pub fn sparkline_paths(values: &[f32]) -> (String, String) {
     (line.trim_end().to_owned(), area)
 }
 
+fn model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
+    ModelRc::from(Rc::new(VecModel::from(rows)))
+}
+
+/// Apply `rows` to an existing model without recreating its UI elements when
+/// the row identities (by `key`) are unchanged: only rows that differ are
+/// replaced, so per-row UI state (open panels, hover, focus) survives.
+/// Returns a new model when the row set or order changed.
+fn sync_model<T: Clone + PartialEq + 'static>(
+    current: &ModelRc<T>,
+    rows: Vec<T>,
+    key: impl Fn(&T) -> SharedString,
+) -> Option<ModelRc<T>> {
+    let same_shape = current.row_count() == rows.len()
+        && rows.iter().enumerate().all(|(i, r)| current.row_data(i).is_some_and(|c| key(&c) == key(r)));
+    if !same_shape {
+        return Some(model(rows));
+    }
+    for (i, r) in rows.into_iter().enumerate() {
+        if current.row_data(i).as_ref() != Some(&r) {
+            current.set_row_data(i, r);
+        }
+    }
+    None
+}
+
 fn apply_view(d: &mut WidgetData, v: &WidgetView) {
     let (line, area) = sparkline_paths(&v.history);
     d.compact = v.compact.as_str().into();
@@ -56,43 +89,243 @@ fn apply_view(d: &mut WidgetData, v: &WidgetView) {
     d.health = health_code(v.health);
     d.spark_line = line.into();
     d.spark_area = area.into();
+    match &v.body {
+        WidgetBody::Metric => d.body = 0,
+        WidgetBody::Calendar(c) => {
+            d.body = 1;
+            d.cal_title = c.title.as_str().into();
+            d.cal_weekdays = model(c.weekdays.iter().map(|w| SharedString::from(w.as_str())).collect());
+            d.cal_days = model(
+                c.days
+                    .iter()
+                    .map(|x| CalDayData { label: x.label.as_str().into(), in_month: x.in_month, today: x.today })
+                    .collect(),
+            );
+        }
+        WidgetBody::List(l) => {
+            d.body = 2;
+            d.items = model(
+                l.items
+                    .iter()
+                    .map(|i| ListItemData { id: i.id, text: i.text.as_str().into(), done: i.done })
+                    .collect(),
+            );
+            d.placeholder = l.placeholder.as_str().into();
+            d.can_add = l.can_add;
+        }
+        WidgetBody::Text(t) => {
+            d.body = 3;
+            d.text = t.text.as_str().into();
+            d.placeholder = t.placeholder.as_str().into();
+        }
+    }
+}
+
+pub fn view_data(descriptor: &WidgetDescriptor, size: WidgetSize, id: &str, view: &WidgetView) -> WidgetData {
+    let mut d = WidgetData {
+        instance_id: id.into(),
+        icon: descriptor.icon.into(),
+        card_width: size.card_width(),
+        ..Default::default()
+    };
+    apply_view(&mut d, view);
+    d
 }
 
 pub fn widget_data(entry: &LayoutEntry) -> WidgetData {
-    let mut d = WidgetData {
-        instance_id: entry.instance_id.as_str().into(),
-        icon: entry.descriptor.icon.into(),
-        card_width: entry.size.card_width(),
-        ..Default::default()
-    };
-    apply_view(&mut d, &entry.view);
-    d
+    view_data(entry.descriptor, entry.size, &entry.instance_id, &entry.view)
 }
 
 /// Replace the dock's widget list (structure changed).
 pub fn set_layout(ui: &DockWindow, entries: &[LayoutEntry]) {
-    let rows: Vec<WidgetData> = entries.iter().map(widget_data).collect();
-    ui.set_widgets(std::rc::Rc::new(VecModel::from(rows)).into());
+    ui.set_widgets(model(entries.iter().map(widget_data).collect()));
 }
 
 /// Update only the given rows in place; out-of-range rows are ignored.
 /// Untouched rows are not re-rendered.
 pub fn update_rows(ui: &DockWindow, rows: &[(usize, WidgetView)]) {
-    let model = ui.get_widgets();
+    let m = ui.get_widgets();
     for (row, view) in rows {
-        if let Some(mut d) = model.row_data(*row) {
+        if let Some(mut d) = m.row_data(*row) {
             apply_view(&mut d, view);
-            model.set_row_data(*row, d);
+            m.set_row_data(*row, d);
         }
     }
 }
+
+/// Card widths of the dock's current rows, for drag-and-drop math.
+pub fn card_widths(ui: &DockWindow) -> Vec<f32> {
+    ui.get_widgets().iter().map(|d| d.card_width).collect()
+}
+
+// ---- drag and drop -------------------------------------------------------
+
+/// Where the dragged card would land: the row it should occupy after the move.
+///
+/// `widths` are the card widths in dock order, `from` the dragged row and
+/// `ghost_left` the dragged card's current left edge in the cards row's
+/// coordinates. The decision uses the ghost's centre against the centres of
+/// the other cards, which feels natural for mixed card widths.
+pub fn drop_row(widths: &[f32], spacing: f32, from: usize, ghost_left: f32) -> usize {
+    if widths.is_empty() || from >= widths.len() {
+        return 0;
+    }
+    let centre = ghost_left + widths[from] / 2.0;
+    let mut x = 0.0;
+    let mut target = 0;
+    for (i, w) in widths.iter().enumerate() {
+        if i != from && centre > x + w / 2.0 {
+            target += 1;
+        }
+        x += w + spacing;
+    }
+    target
+}
+
+/// X position (in the cards row) of the insertion marker for moving `from` to
+/// row `to`. Returns `None` when the drop would not change anything.
+pub fn drop_marker_x(widths: &[f32], spacing: f32, from: usize, to: usize) -> Option<f32> {
+    if from >= widths.len() || to == from {
+        return None;
+    }
+    // Lay out the other cards, find the gap the dragged card would fill.
+    let others: Vec<f32> = widths.iter().enumerate().filter(|(i, _)| *i != from).map(|(_, w)| *w).collect();
+    let mut x = 0.0;
+    let mut slots = vec![-spacing / 2.0];
+    for w in &others {
+        x += w + spacing;
+        slots.push(x - spacing / 2.0);
+    }
+    // Express it in the *current* layout coordinates (dragged card still present).
+    let gap_x = slots.get(to).copied()?;
+    let shift = if to > from { widths[from] + spacing } else { 0.0 };
+    Some((gap_x + shift).max(0.0))
+}
+
+// ---- gallery -------------------------------------------------------------
+
+pub fn size_index(s: WidgetSize) -> i32 {
+    match s {
+        WidgetSize::Small => 0,
+        WidgetSize::Medium => 1,
+        WidgetSize::Large => 2,
+    }
+}
+
+pub fn size_from_index(i: i32) -> WidgetSize {
+    match i {
+        0 => WidgetSize::Small,
+        2 => WidgetSize::Large,
+        _ => WidgetSize::Medium,
+    }
+}
+
+pub fn category_index(c: WidgetCategory) -> i32 {
+    WidgetCategory::ALL.iter().position(|x| *x == c).map_or(-1, |i| i as i32)
+}
+
+pub fn category_from_index(i: i32) -> Option<WidgetCategory> {
+    usize::try_from(i).ok().and_then(|i| WidgetCategory::ALL.get(i).copied())
+}
+
+fn config_fields(info: &InstanceInfo) -> Vec<ConfigFieldData> {
+    info.schema
+        .iter()
+        .map(|f| {
+            let current = info.config.get(f.key);
+            let mut d = ConfigFieldData { key: f.key.into(), label: f.label.into(), ..Default::default() };
+            match &f.kind {
+                ConfigFieldKind::Bool => {
+                    d.kind = 0;
+                    d.bool_value = current.and_then(|v| v.as_bool()).unwrap_or(false);
+                }
+                ConfigFieldKind::Choice(options) => {
+                    d.kind = 1;
+                    let cur = current.and_then(|v| v.as_str()).unwrap_or("");
+                    d.choice_labels = model(options.iter().map(|(_, l)| SharedString::from(*l)).collect());
+                    d.choice_values = model(options.iter().map(|(v, _)| SharedString::from(*v)).collect());
+                    d.choice_index = options.iter().position(|(v, _)| *v == cur).unwrap_or(0) as i32;
+                }
+                ConfigFieldKind::Number { min, max, step } => {
+                    d.kind = 2;
+                    d.number_value = current.and_then(|v| v.as_f64()).unwrap_or(*min) as f32;
+                    d.min = *min as f32;
+                    d.max = *max as f32;
+                    d.step = *step as f32;
+                }
+            }
+            d
+        })
+        .collect()
+}
+
+pub fn set_instances(g: &GalleryWindow, instances: &[InstanceInfo]) {
+    let n = instances.len();
+    let rows = instances
+        .iter()
+        .enumerate()
+        .map(|(i, info)| InstanceData {
+            instance_id: info.instance_id.as_str().into(),
+            name: info.descriptor.name.into(),
+            icon: info.descriptor.icon.into(),
+            size: size_index(info.size),
+            visible: info.visible,
+            fields: model(config_fields(info)),
+            first: i == 0,
+            last: i + 1 == n,
+        })
+        .collect();
+    if let Some(m) = sync_model(&g.get_instances(), rows, |r: &InstanceData| r.instance_id.clone()) {
+        g.set_instances(m);
+    }
+}
+
+/// One catalog tile's inputs.
+pub struct CatalogEntry<'a> {
+    pub descriptor: &'static WidgetDescriptor,
+    pub preview: Option<&'a WidgetView>,
+    pub in_dock: usize,
+}
+
+pub fn set_catalog(g: &GalleryWindow, entries: &[CatalogEntry<'_>]) {
+    let rows = entries
+        .iter()
+        .map(|e| {
+            let d = e.descriptor;
+            let fallback = WidgetView { title: d.name.into(), health: Health::Pending, ..Default::default() };
+            CatalogItem {
+                kind: d.kind.into(),
+                name: d.name.into(),
+                description: d.description.into(),
+                category_label: d.category.label().into(),
+                icon: d.icon.into(),
+                preview: view_data(d, d.default_size, d.kind, e.preview.unwrap_or(&fallback)),
+                in_dock: e.in_dock as i32,
+            }
+        })
+        .collect();
+    if let Some(m) = sync_model(&g.get_catalog(), rows, |r: &CatalogItem| r.kind.clone()) {
+        g.set_catalog(m);
+    }
+}
+
+pub fn set_categories(g: &GalleryWindow, counts: &[(i32, &str, usize)]) {
+    let rows = counts
+        .iter()
+        .map(|(index, label, count)| CategoryData { index: *index, label: (*label).into(), count: *count as i32 })
+        .collect();
+    if let Some(m) = sync_model(&g.get_categories(), rows, |r: &CategoryData| r.label.clone()) {
+        g.set_categories(m);
+    }
+}
+
+// ---- theme ---------------------------------------------------------------
 
 fn color(c: Rgba) -> Color {
     Color::from_argb_u8(c.a, c.r, c.g, c.b)
 }
 
-pub fn apply_theme(ui: &DockWindow, theme: &Theme) {
-    let p = ui.global::<Palette>();
+fn apply_palette(p: &Palette<'_>, theme: &Theme) {
     p.set_dark(theme.dark);
     p.set_surface(color(theme.surface));
     p.set_surface_raised(color(theme.surface_raised));
@@ -106,6 +339,14 @@ pub fn apply_theme(ui: &DockWindow, theme: &Theme) {
     p.set_warning(color(theme.warning));
     p.set_critical(color(theme.critical));
     p.set_track(color(theme.track));
+}
+
+pub fn apply_theme(ui: &DockWindow, theme: &Theme) {
+    apply_palette(&ui.global::<Palette>(), theme);
+}
+
+pub fn apply_gallery_theme(g: &GalleryWindow, theme: &Theme) {
+    apply_palette(&g.global::<Palette>(), theme);
 }
 
 /// Logical size of the dock surface (glass + shadow margin) for a state.
@@ -137,7 +378,6 @@ mod tests {
         assert_eq!(line, "M0.00 30.50 L100.00 1.50");
         assert!(area.starts_with(&line));
         assert!(area.ends_with("Z"));
-        // Non-finite values are clamped instead of producing NaN path data.
         let (line, _) = sparkline_paths(&[f32::NAN, 2.0]);
         assert!(!line.contains("NaN"));
     }
@@ -149,5 +389,48 @@ mod tests {
         assert_eq!(health_code(Health::Critical), 2);
         assert_eq!(health_code(Health::Unsupported), 3);
         assert_eq!(health_code(Health::Pending), 4);
+    }
+
+    const W: [f32; 4] = [100.0, 100.0, 200.0, 100.0];
+
+    #[test]
+    fn drop_row_uses_centres() {
+        // Cards: 0..100 (centre 50), 108..208 (158), 216..416 (316), 424..524 (474).
+        // Dragging card 0 (width 100): ghost centre = left + 50.
+        assert_eq!(drop_row(&W, 8.0, 0, 0.0), 0, "not moved");
+        assert_eq!(drop_row(&W, 8.0, 0, 100.0), 0, "centre 150 has not passed 158");
+        assert_eq!(drop_row(&W, 8.0, 0, 120.0), 1, "centre 170 passed card 1");
+        assert_eq!(drop_row(&W, 8.0, 0, 300.0), 2, "centre 350 passed cards 1 and 2");
+        assert_eq!(drop_row(&W, 8.0, 0, 500.0), 3, "past everything");
+        // Dragging the last card left.
+        assert_eq!(drop_row(&W, 8.0, 3, -40.0), 0);
+        assert_eq!(drop_row(&W, 8.0, 3, 100.0), 1, "centre 150: right of card 0 only");
+        assert_eq!(drop_row(&W, 8.0, 3, 200.0), 2, "centre 250: right of cards 0 and 1");
+        assert_eq!(drop_row(&W, 8.0, 3, 280.0), 3, "centre 330: right of 0, 1, 2 -> unchanged");
+        assert_eq!(drop_row(&[], 8.0, 0, 0.0), 0);
+    }
+
+    #[test]
+    fn drop_marker_positions() {
+        assert_eq!(drop_marker_x(&W, 8.0, 1, 1), None);
+        // Moving card 3 to the front: marker in the gap before card 0.
+        assert_eq!(drop_marker_x(&W, 8.0, 3, 0), Some(0.0));
+        // Moving card 0 to the end: marker after card 3 (right edge 524 + half gap).
+        assert_eq!(drop_marker_x(&W, 8.0, 0, 3), Some(528.0));
+        // Moving card 0 to row 1: marker between card 1 and card 2 (208..216 -> 212).
+        assert_eq!(drop_marker_x(&W, 8.0, 0, 1), Some(212.0));
+        // Moving card 3 to row 1: marker between card 0 and card 1 (100..108 -> 104).
+        assert_eq!(drop_marker_x(&W, 8.0, 3, 1), Some(104.0));
+    }
+
+    #[test]
+    fn index_mappings_roundtrip() {
+        for s in [WidgetSize::Small, WidgetSize::Medium, WidgetSize::Large] {
+            assert_eq!(size_from_index(size_index(s)), s);
+        }
+        for c in WidgetCategory::ALL {
+            assert_eq!(category_from_index(category_index(c)), Some(c));
+        }
+        assert_eq!(category_from_index(-1), None);
     }
 }

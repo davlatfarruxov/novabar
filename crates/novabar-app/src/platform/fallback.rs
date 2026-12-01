@@ -27,6 +27,9 @@ impl NativeWindow {
         let _ = if visible { ui.window().show() } else { ui.window().hide() };
     }
 
+    /// X11/Wayland windows take focus on click already.
+    pub fn set_keyboard_focusable(&self, _focusable: bool) {}
+
     pub fn apply_backdrop(&self, backdrop: Backdrop, _dark: bool) -> bool {
         backdrop == Backdrop::Glass
     }
@@ -59,5 +62,5 @@ pub fn set_autostart(_enabled: bool) -> std::io::Result<()> {
 }
 
 pub fn hotkey_hint() -> &'static str {
-    "Click to pin open"
+    "Click to pin / unpin"
 }

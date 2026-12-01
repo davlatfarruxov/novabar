@@ -10,8 +10,10 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{de::DeserializeOwned, Serialize};
 
 /// Ordered list of migrations. Index + 1 is the schema version.
-const MIGRATIONS: &[(&str, &str)] =
-    &[("0001_initial", include_str!("../../../migrations/0001_initial.sql"))];
+const MIGRATIONS: &[(&str, &str)] = &[
+    ("0001_initial", include_str!("../../../migrations/0001_initial.sql")),
+    ("0002_widget_state", include_str!("../../../migrations/0002_widget_state.sql")),
+];
 
 #[derive(Debug, thiserror::Error)]
 pub enum StorageError {
@@ -93,9 +95,12 @@ impl Storage {
 
     // ---- widget layout --------------------------------------------------
 
+    /// Load the layout with each instance's saved state, in dock order.
     pub fn load_widgets(&self) -> Result<Vec<WidgetInstanceSpec>> {
         let mut stmt = self.conn.prepare(
-            "SELECT instance_id, kind, size, visible, config FROM widget_instances ORDER BY position, instance_id",
+            "SELECT w.instance_id, w.kind, w.size, w.visible, w.config, s.state
+             FROM widget_instances w LEFT JOIN widget_state s USING (instance_id)
+             ORDER BY w.position, w.instance_id",
         )?;
         let rows = stmt.query_map([], |r| {
             Ok((
@@ -104,29 +109,39 @@ impl Storage {
                 r.get::<_, String>(2)?,
                 r.get::<_, bool>(3)?,
                 r.get::<_, String>(4)?,
+                r.get::<_, Option<String>>(5)?,
             ))
         })?;
         let mut out = Vec::new();
         for row in rows {
-            let (instance_id, kind, size, visible, config) = row?;
-            let size = parse_size(&size);
-            let config = serde_json::from_str(&config).unwrap_or(serde_json::Value::Null);
-            out.push(WidgetInstanceSpec { instance_id, kind, size, visible, config });
+            let (instance_id, kind, size, visible, config, state) = row?;
+            out.push(WidgetInstanceSpec {
+                instance_id,
+                kind,
+                size: parse_size(&size),
+                visible,
+                config: serde_json::from_str(&config).unwrap_or(serde_json::Value::Null),
+                state: state.and_then(|s| serde_json::from_str(&s).ok()),
+            });
         }
         Ok(out)
     }
 
-    /// Replace the whole dock layout atomically; list order becomes position.
+    /// Persist the layout atomically; list order becomes position. Existing
+    /// rows are updated in place (so their state survives), rows no longer in
+    /// the list are deleted together with their state.
     pub fn save_widgets(&mut self, specs: &[WidgetInstanceSpec]) -> Result<()> {
         let tx = self.conn.transaction()?;
-        tx.execute("DELETE FROM widget_instances", [])?;
         {
-            let mut stmt = tx.prepare(
+            let mut upsert = tx.prepare(
                 "INSERT INTO widget_instances(instance_id, kind, position, size, visible, config)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT(instance_id) DO UPDATE SET
+                    kind = excluded.kind, position = excluded.position, size = excluded.size,
+                    visible = excluded.visible, config = excluded.config, updated_at = unixepoch()",
             )?;
             for (pos, s) in specs.iter().enumerate() {
-                stmt.execute(params![
+                upsert.execute(params![
                     s.instance_id,
                     s.kind,
                     pos as i64,
@@ -135,8 +150,24 @@ impl Storage {
                     serde_json::to_string(&s.config)?,
                 ])?;
             }
+            let keep: Vec<String> = specs.iter().map(|s| s.instance_id.clone()).collect();
+            let keep_json = serde_json::to_string(&keep)?;
+            tx.execute(
+                "DELETE FROM widget_instances WHERE instance_id NOT IN (SELECT value FROM json_each(?1))",
+                [keep_json],
+            )?;
         }
         tx.commit()?;
+        Ok(())
+    }
+
+    /// Save one instance's user data. The instance must already exist.
+    pub fn save_widget_state(&self, instance_id: &str, state: &serde_json::Value) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO widget_state(instance_id, state, updated_at) VALUES (?1, ?2, unixepoch())
+             ON CONFLICT(instance_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at",
+            params![instance_id, serde_json::to_string(state)?],
+        )?;
         Ok(())
     }
 
@@ -201,6 +232,7 @@ mod tests {
             size: WidgetSize::Small,
             visible: true,
             config: serde_json::json!({"k": id}),
+            state: None,
         }
     }
 
@@ -253,6 +285,27 @@ mod tests {
         list.reverse();
         s.save_widgets(&list).unwrap();
         assert_eq!(s.load_widgets().unwrap(), list);
+    }
+
+    #[test]
+    fn state_survives_layout_saves_and_is_deleted_with_instance() {
+        let mut s = Storage::open_in_memory().unwrap();
+        let list = vec![spec("notes#0", "productivity.notes"), spec("cpu#1", "system.cpu")];
+        s.save_widgets(&list).unwrap();
+        s.save_widget_state("notes#0", &serde_json::json!({"text": "hello"})).unwrap();
+        // Reorder: state must survive.
+        let reordered = vec![list[1].clone(), list[0].clone()];
+        s.save_widgets(&reordered).unwrap();
+        let loaded = s.load_widgets().unwrap();
+        assert_eq!(loaded[1].instance_id, "notes#0");
+        assert_eq!(loaded[1].state, Some(serde_json::json!({"text": "hello"})));
+        assert_eq!(loaded[0].state, None);
+        // Remove the notes widget: its state goes with it.
+        s.save_widgets(&reordered[..1]).unwrap();
+        let n: i64 = s.conn.query_row("SELECT count(*) FROM widget_state", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0);
+        // State for an unknown instance is rejected by the foreign key.
+        assert!(s.save_widget_state("ghost", &serde_json::json!({})).is_err());
     }
 
     #[test]

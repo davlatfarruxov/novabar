@@ -42,6 +42,10 @@ impl NativeWindow {
         }
     }
 
+    pub fn set_keyboard_focusable(&self, focusable: bool) {
+        nw::set_keyboard_focusable(self.hwnd, focusable);
+    }
+
     /// Apply the material. Returns `false` when the OS cannot provide it
     /// (Windows 10 / Windows 11 before 22H2); the caller falls back to glass.
     pub fn apply_backdrop(&self, backdrop: Backdrop, dark: bool) -> bool {

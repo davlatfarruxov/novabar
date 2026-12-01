@@ -9,15 +9,21 @@ use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use novabar_core::{AppSettings, Backdrop, DockEdge, Theme, ThemeMode};
+use std::collections::HashMap;
+
+use novabar_core::host::InstanceInfo;
+use novabar_core::{
+    AppSettings, Backdrop, DockEdge, Theme, ThemeMode, WidgetAction, WidgetCategory, WidgetRegistry,
+    WidgetView,
+};
 use novabar_storage::Storage;
 use novabar_ui::slint::{self, ComponentHandle, Timer, TimerMode};
-use novabar_ui::DockWindow;
+use novabar_ui::{DockWindow, GalleryWindow};
 use novabar_windows::PhysRect;
 
 use crate::geometry;
 use crate::platform::{self, NativeWindow};
-use crate::runtime::{Command, RuntimeHandle};
+use crate::runtime::{Command, GalleryData, RuntimeHandle};
 
 /// Delay before hover-expanding, so passing the cursor over the dock does nothing.
 const HOVER_EXPAND_DELAY: Duration = Duration::from_millis(220);
@@ -41,8 +47,23 @@ pub struct Controller {
     hover_timer: Timer,
     settle_timer: Timer,
     current_rect: Option<PhysRect>,
+    /// A text field in the dock has keyboard focus.
+    editing: bool,
+    /// Row being dragged and the row it would land on.
+    drag: Option<(usize, usize)>,
+    registry: Arc<WidgetRegistry>,
+    gallery: Option<GalleryWindow>,
+    gallery_state: GalleryState,
     #[cfg(windows)]
     shell: Option<platform::ShellHandle>,
+}
+
+#[derive(Default)]
+struct GalleryState {
+    search: String,
+    category: Option<WidgetCategory>,
+    previews: HashMap<&'static str, WidgetView>,
+    instances: Vec<InstanceInfo>,
 }
 
 thread_local! {
@@ -70,6 +91,7 @@ impl Controller {
         storage: Arc<Mutex<Storage>>,
         settings: AppSettings,
         runtime: RuntimeHandle,
+        registry: Arc<WidgetRegistry>,
     ) {
         let ctrl = Controller {
             ui: ui.as_weak(),
@@ -85,6 +107,11 @@ impl Controller {
             hover_timer: Timer::default(),
             settle_timer: Timer::default(),
             current_rect: None,
+            editing: false,
+            drag: None,
+            registry,
+            gallery: None,
+            gallery_state: GalleryState::default(),
             #[cfg(windows)]
             shell: None,
         };
@@ -99,6 +126,20 @@ impl Controller {
             with_controller(|c| c.relayout())
         });
         ui.on_menu_requested(|| with_controller(|c| c.show_menu()));
+        ui.on_open_gallery(|| with_controller(|c| c.open_gallery()));
+        ui.on_widget_navigate(|row, d| with_controller(move |c| c.widget_action(row, WidgetAction::Navigate(d))));
+        ui.on_item_added(|row, text| {
+            with_controller(move |c| c.widget_action(row, WidgetAction::AddItem(text.to_string())))
+        });
+        ui.on_item_toggled(|row, id| with_controller(move |c| c.widget_action(row, WidgetAction::ToggleItem(id))));
+        ui.on_item_removed(|row, id| with_controller(move |c| c.widget_action(row, WidgetAction::RemoveItem(id))));
+        ui.on_text_edited(|row, text| {
+            with_controller(move |c| c.widget_action(row, WidgetAction::SetText(text.to_string())))
+        });
+        ui.on_editing_changed(|editing| with_controller(move |c| c.set_editing(editing)));
+        ui.on_drag_started(|row| with_controller(move |c| c.drag_started(row)));
+        ui.on_drag_moved(|row, left| with_controller(move |c| c.drag_moved(row, left)));
+        ui.on_drag_ended(|row| with_controller(move |c| c.drag_ended(row)));
     }
 
     /// Called once the window exists (after `show()`), when the HWND is available.
@@ -153,12 +194,12 @@ impl Controller {
                     }
                 });
             }
-        } else if self.expanded && !self.pinned {
+        } else if self.expanded && !self.pinned && !self.editing && self.drag.is_none() {
             self.hover_timer.start(TimerMode::SingleShot, HOVER_COLLAPSE_DELAY, move || {
                 if let Some(c) = weak.as_ref().and_then(Weak::upgrade) {
                     if let Ok(mut c) = c.try_borrow_mut() {
                         let still_outside = c.ui.upgrade().map(|u| !u.get_hovered()).unwrap_or(true);
-                        if still_outside && !c.pinned {
+                        if still_outside && !c.pinned && !c.editing && c.drag.is_none() {
                             c.set_expanded(false, false);
                         }
                     }
@@ -168,8 +209,65 @@ impl Controller {
     }
 
     fn activate(&mut self, row: i32) {
+        self.widget_action(row, WidgetAction::Activate);
+    }
+
+    fn widget_action(&mut self, row: i32, action: WidgetAction) {
         if let (Ok(row), Some(rt)) = (usize::try_from(row), &self.runtime) {
-            rt.send(Command::Activate(row));
+            rt.send(Command::Action { row, action });
+        }
+    }
+
+    fn send(&self, cmd: Command) {
+        if let Some(rt) = &self.runtime {
+            rt.send(cmd);
+        }
+    }
+
+    /// A dock text field gained/lost focus. On Windows the dock is normally
+    /// non-activating, so it must become focusable to receive keystrokes.
+    fn set_editing(&mut self, editing: bool) {
+        if self.editing == editing {
+            return;
+        }
+        self.editing = editing;
+        if editing {
+            self.pinned = true;
+            self.hover_timer.stop();
+        }
+        if let Some(native) = &self.native {
+            native.set_keyboard_focusable(editing);
+        }
+    }
+
+    // ---- drag and drop ----------------------------------------------------
+
+    fn drag_started(&mut self, row: i32) {
+        if let Ok(row) = usize::try_from(row) {
+            self.hover_timer.stop();
+            self.drag = Some((row, row));
+        }
+    }
+
+    fn drag_moved(&mut self, row: i32, left: f32) {
+        let (Ok(from), Some(ui)) = (usize::try_from(row), self.ui.upgrade()) else { return };
+        let widths = novabar_ui::card_widths(&ui);
+        let to = novabar_ui::drop_row(&widths, novabar_ui::CARD_SPACING, from, left);
+        let marker = novabar_ui::drop_marker_x(&widths, novabar_ui::CARD_SPACING, from, to);
+        ui.set_show_drop(marker.is_some());
+        ui.set_drop_x(marker.unwrap_or(0.0));
+        self.drag = Some((from, to));
+    }
+
+    fn drag_ended(&mut self, _row: i32) {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_show_drop(false);
+        }
+        if let Some((from, to)) = self.drag.take() {
+            if from != to {
+                tracing::debug!(from, to, "widget reordered by drag");
+                self.send(Command::MoveVisible { from, to });
+            }
         }
     }
 
@@ -193,6 +291,8 @@ impl Controller {
             ui.set_expanded(true);
         } else {
             // Animate the glass first, shrink the OS window once it settles.
+            ui.invoke_release_focus();
+            self.set_editing(false);
             ui.set_expanded(false);
             let weak = weak_self();
             self.settle_timer.start(TimerMode::SingleShot, COLLAPSE_SETTLE, move || {
@@ -244,6 +344,12 @@ impl Controller {
             tracing::warn!("no monitors reported; leaving window where it is");
             return;
         };
+        // Cards beyond the screen width scroll inside the dock.
+        let usable = monitor.work_area.width() as f32 / monitor.scale.max(0.5);
+        let max_content = (usable - 2.0 * ui.get_margin() - 2.0 * 12.0 - 48.0).max(200.0);
+        if (ui.get_max_content_width() - max_content).abs() > 0.5 {
+            ui.set_max_content_width(max_content);
+        }
         let g = novabar_ui::dock_geometry(&ui, self.window_expanded);
         let rect = geometry::dock_rect(
             &monitor,
@@ -297,7 +403,11 @@ impl Controller {
     pub fn apply_theme(&mut self) {
         let Some(ui) = self.ui.upgrade() else { return };
         let dark = self.resolve_dark();
-        novabar_ui::apply_theme(&ui, &Theme::for_dark_mode(dark));
+        let theme = Theme::for_dark_mode(dark);
+        novabar_ui::apply_theme(&ui, &theme);
+        if let Some(g) = &self.gallery {
+            novabar_ui::apply_gallery_theme(g, &theme);
+        }
         ui.set_edge_bottom(self.settings.edge == DockEdge::Bottom);
         let mut system_backdrop = self.settings.backdrop != Backdrop::Glass;
         if let Some(native) = &self.native {
@@ -325,6 +435,115 @@ impl Controller {
         self.apply_theme();
         self.save_settings();
         self.sync_menu();
+    }
+
+    // ---- widget gallery -------------------------------------------------
+
+    pub fn open_gallery(&mut self) {
+        if self.gallery.is_none() {
+            match self.create_gallery() {
+                Ok(g) => self.gallery = Some(g),
+                Err(e) => {
+                    tracing::error!(error = %e, "could not create gallery window");
+                    return;
+                }
+            }
+        }
+        let Some(g) = &self.gallery else { return };
+        self.refresh_catalog();
+        if let Err(e) = g.show() {
+            tracing::error!(error = %e, "could not show gallery window");
+            return;
+        }
+        self.send(Command::GalleryOpen(true));
+    }
+
+    fn create_gallery(&self) -> Result<GalleryWindow, slint::PlatformError> {
+        let g = GalleryWindow::new()?;
+        novabar_ui::apply_gallery_theme(&g, &Theme::for_dark_mode(self.resolve_dark()));
+        g.on_search_changed(|q| {
+            with_controller(move |c| {
+                c.gallery_state.search = q.to_string();
+                c.refresh_catalog();
+            })
+        });
+        g.on_category_selected(|i| {
+            with_controller(move |c| {
+                c.gallery_state.category = novabar_ui::category_from_index(i);
+                c.refresh_catalog();
+            })
+        });
+        g.on_add_widget(|kind| with_controller(move |c| c.send(Command::Add(kind.to_string()))));
+        g.on_remove_widget(|id| with_controller(move |c| c.send(Command::Remove(id.to_string()))));
+        g.on_move_widget(|id, delta| with_controller(move |c| c.send(Command::Shift { id: id.to_string(), delta })));
+        g.on_set_size(|id, s| {
+            with_controller(move |c| c.send(Command::SetSize { id: id.to_string(), size: novabar_ui::size_from_index(s) }))
+        });
+        g.on_set_visible(|id, v| with_controller(move |c| c.send(Command::SetVisible { id: id.to_string(), visible: v })));
+        g.on_set_bool(|id, key, v| {
+            with_controller(move |c| {
+                c.send(Command::Configure { id: id.to_string(), key: key.to_string(), value: serde_json::Value::Bool(v) })
+            })
+        });
+        g.on_set_choice(|id, key, v| {
+            with_controller(move |c| {
+                c.send(Command::Configure {
+                    id: id.to_string(),
+                    key: key.to_string(),
+                    value: serde_json::Value::String(v.to_string()),
+                })
+            })
+        });
+        g.on_set_number(|id, key, v| {
+            let value = serde_json::Number::from_f64(f64::from(v)).map(serde_json::Value::Number);
+            with_controller(move |c| {
+                if let Some(value) = value {
+                    c.send(Command::Configure { id: id.to_string(), key: key.to_string(), value });
+                }
+            })
+        });
+        g.window().on_close_requested(|| {
+            with_controller(|c| c.send(Command::GalleryOpen(false)));
+            slint::CloseRequestResponse::HideWindow
+        });
+        Ok(g)
+    }
+
+    pub fn on_gallery_data(&mut self, data: GalleryData) {
+        let Some(g) = &self.gallery else { return };
+        if let Some(previews) = data.previews {
+            self.gallery_state.previews = previews.into_iter().collect();
+        }
+        novabar_ui::set_instances(g, &data.instances);
+        g.set_can_add(data.can_add);
+        g.set_status(data.error.unwrap_or_default().into());
+        self.gallery_state.instances = data.instances;
+        self.refresh_catalog();
+    }
+
+    /// Rebuild the catalog tiles and category pills from the registry,
+    /// applying the current search and category filter.
+    fn refresh_catalog(&self) {
+        let Some(g) = &self.gallery else { return };
+        let st = &self.gallery_state;
+        let matches = self.registry.search(&st.search);
+        let mut counts = vec![(-1, "All", matches.len())];
+        for c in WidgetCategory::ALL {
+            let n = matches.iter().filter(|d| d.category == c).count();
+            counts.push((novabar_ui::category_index(c), c.label(), n));
+        }
+        novabar_ui::set_categories(g, &counts);
+        g.set_selected_category(st.category.map_or(-1, novabar_ui::category_index));
+        let entries: Vec<novabar_ui::CatalogEntry<'_>> = matches
+            .into_iter()
+            .filter(|d| st.category.is_none_or(|c| d.category == c))
+            .map(|d| novabar_ui::CatalogEntry {
+                descriptor: d,
+                preview: st.previews.get(d.kind),
+                in_dock: st.instances.iter().filter(|i| i.descriptor.kind == d.kind).count(),
+            })
+            .collect();
+        novabar_ui::set_catalog(g, &entries);
     }
 
     // ---- persistence ----------------------------------------------------
@@ -416,6 +635,7 @@ impl Controller {
                     self.toggle_expanded();
                 }
             }
+            ShellEvent::Tray(TrayCommand::OpenGallery) => self.open_gallery(),
             ShellEvent::Tray(TrayCommand::EdgeTop) => self.set_edge(DockEdge::Top),
             ShellEvent::Tray(TrayCommand::EdgeBottom) => self.set_edge(DockEdge::Bottom),
             ShellEvent::Tray(TrayCommand::ThemeSystem) => self.set_theme_mode(ThemeMode::System),

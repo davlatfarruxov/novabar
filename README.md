@@ -11,7 +11,7 @@ cards.
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design (framework
 choice, threading, widget contract, window management).
 
-## Status: Phase 1 MVP
+## Status: Phase 2 complete
 
 ### Implemented
 
@@ -34,6 +34,17 @@ choice, threading, widget contract, window management).
 | Hide while a fullscreen app is focused | `display.rs`, `shell.rs` | compiled only |
 | Launch at sign-in (HKCU Run key) | `autostart.rs` | compiled only |
 | Single instance, file logging, panic logging | `instance.rs`, `logging.rs` | compiled / run on Linux |
+| **Phase 2** | | |
+| Widget bodies: Metric / Calendar / List / Text; schema-driven settings; per-instance user data | `novabar-core/src/widget.rs` | unit tests |
+| Runtime add / remove / reorder / resize / show-hide / configure (validated, rolled back on error) | `host.rs`, `runtime.rs` | unit tests + xdotool session |
+| Calendar (month grid, today, paging, Monday/Sunday start) | `calendar.rs` | unit tests + paged in the live dock |
+| Notes (saved as you type, 700 ms debounce, 10k-char limit) | `notes.rs` | typed in the live dock; text read back from SQLite |
+| To-do (Enter to add, click to tick, remove, hide-completed, 50 items) | `todo.rs` | typed in the live dock; items read back from SQLite |
+| Drag-and-drop reordering in the expanded dock (ghost card + insertion marker) | `dock.slint`, `controller.rs`, `drop_row` | unit tests + xdotool drag; order read back from SQLite |
+| Widget gallery: categories, search, live previews, add, remove, resize, reorder, show/hide, settings | `gallery.slint`, `controller.rs` | xdotool session (screenshots), DB checked after each edit |
+| Docks wider than the screen scroll horizontally (wheel / arrows) | `dock.slint` | compiled; not exercised (test layout fit on screen) |
+| Migration 0002 `widget_state` (cascade-deleted with its widget; layout saves no longer delete-and-reinsert) | `migrations/`, `novabar-storage` | unit tests |
+| Dock accepts keyboard focus only while a text field is being edited | `dock_window.rs` (`set_keyboard_focusable`) | compiled only |
 
 **"Compiled only"** means the Win32 code type-checks and links against the
 real Windows API (MinGW cross-build) but has not been executed: the
@@ -42,8 +53,9 @@ relying on those rows.
 
 ### Not yet implemented (roadmap)
 
-* **Phase 2:** widget gallery UI (registry search/categories exist in core),
-  drag-and-drop reordering, resize UI, Calendar, Notes, To-do.
+* **Phase 2 follow-ups:** Pomodoro, Stopwatch, Countdown, Daily Goals
+  (Productivity widgets not in the Phase 2 scope); calendar events need an
+  account integration (Phase 4); dynamic (out-of-process/WASM) plugins.
 * **Phase 3:** GPU usage/temperature (PDH GPU Engine counters / vendor
   libraries; reported as *Unsupported* today, never 0 %), CPU temperature,
   battery widget (sampling is done, no widget yet), Windows Media Session
@@ -84,6 +96,11 @@ features).
 ## Usage
 
 * Hover the capsule to expand; click to pin it open; click again to close.
+* **+** in the expanded header (or the tray menu → *Customize widgets…*) opens the
+  widget gallery.
+* Drag cards in the expanded dock to reorder them.
+* To-do: type in the field and press Enter; click a task to tick it.
+  Notes: click and type; it saves automatically.
 * Right-click the capsule or the tray icon for the menu.
 * **Ctrl+Alt+N** expand/collapse, **Ctrl+Alt+H** show/hide.
 * Click the Clock card to toggle seconds.
@@ -97,7 +114,7 @@ Environment variables:
 | `NOVABAR_LOG` | log filter, e.g. `debug` or `novabar=trace` |
 | `NOVABAR_DATA_DIR` | override the data directory |
 | `SLINT_BACKEND=winit-software` | CPU renderer: much lower memory (see below); transparency on Windows not yet verified |
-| `NOVABAR_EXIT_AFTER_MS`, `NOVABAR_START_EXPANDED` | used by automated smoke tests |
+| `NOVABAR_EXIT_AFTER_MS`, `NOVABAR_START_EXPANDED`, `NOVABAR_OPEN_GALLERY` | used by automated tests |
 
 ## Measured performance
 
@@ -106,11 +123,12 @@ every 1.5 s):
 
 | Renderer | Idle CPU (one core) | RSS | Threads |
 |---|---|---|---|
-| FemtoVG / OpenGL (CPU-emulated Mesa llvmpipe here) | 0.63 % | 133 MB | 14 |
+| FemtoVG / OpenGL (CPU-emulated Mesa llvmpipe here) | 0.60 % | 135 MB | 14 |
 | Slint software renderer | 0.20 % | 21 MB | 5 |
 
 Most of the OpenGL RSS is the emulated GL driver. On a real GPU it will differ,
-so re-measure on Windows hardware. Windows release binary: 13.9 MB.
+so re-measure on Windows hardware. Windows release binary: 14.9 MB.
+(Measured after Phase 2 with the default layout including To-do; unchanged from Phase 1.)
 
 ## License
 
