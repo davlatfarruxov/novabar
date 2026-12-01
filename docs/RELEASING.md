@@ -56,7 +56,7 @@ the app, then relaunches the installed version.
   records `HKCU\Software\NovaBar\InstallDir`.
 * Upgrades replace older versions; installing an older version over a newer
   one is refused.
-* Uninstall keeps user data (`%LOCALAPPDATA%\NovaBar`: database, logs) and
+* Uninstall keeps user data (`%LOCALAPPDATA%\NovaBar\data`: database, logs) and
   credentials in Windows Credential Manager (`NovaBar:*`). A wixl-built MSI
   also leaves the `HKCU\…\Run\NovaBar` value if autostart was on (WiX builds
   remove it); turn autostart off in the tray menu before uninstalling to avoid

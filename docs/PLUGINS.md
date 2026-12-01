@@ -1,7 +1,7 @@
 # Writing NovaBar plugins
 
 A plugin adds a widget kind to the gallery. It is a folder in
-`%APPDATA%\NovaBar\plugins\` (Settings → Plugins → *Open plugins folder*):
+`%LOCALAPPDATA%\NovaBar\data\plugins\` (Settings → Plugins → *Open plugins folder*):
 
 ```
 plugins/

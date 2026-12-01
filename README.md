@@ -10,7 +10,7 @@ cards.
   (each calls one documented API); with none in your dock it makes no network requests.
 
 Connecting Gmail, Google Calendar or Spotify: [`docs/ACCOUNTS.md`](docs/ACCOUNTS.md).
-Writing plugins: [`docs/PLUGINS.md`](docs/PLUGINS.md).
+Writing plugins: [`docs/PLUGINS.md`](docs/PLUGINS.md). Testing on Windows: [`docs/WINDOWS-TEST-CHECKLIST.md`](docs/WINDOWS-TEST-CHECKLIST.md).
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design (framework
 choice, threading, widget contract, window management).
 
@@ -171,7 +171,7 @@ features).
 * **Ctrl+Alt+N** expand/collapse, **Ctrl+Alt+H** show/hide.
 * Click the Clock card to toggle seconds.
 
-Data lives in `%LOCALAPPDATA%\NovaBar` (`novabar.db`, `logs\novabar.log`).
+Data lives in `%LOCALAPPDATA%\NovaBar\data` (`novabar.db`, `logs\novabar.log`).
 
 Environment variables:
 
