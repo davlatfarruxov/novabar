@@ -550,6 +550,8 @@ export struct SettingsData {
     version: string,
     data-dir: string,
     themes-dir: string,
+    plugins-dir: string,
+    plugins-status: string,
 }
 
 component Section inherits VerticalLayout {
@@ -592,6 +594,7 @@ component SettingsPage inherits Flickable {
     callback number(string, float);
     callback hotkey(string, string);
     callback open-themes();
+    callback open-plugins();
     callback create-theme();
     property <string> win-only: data.windows ? "" : "Windows only (not available in this preview)";
     content-height: max(self.height, col.preferred-height);
@@ -675,6 +678,18 @@ component SettingsPage inherits Flickable {
             Text { text: data.themes-dir; font-size: 11px; color: Palette.text-muted; wrap: word-wrap; }
         }
         Section {
+            title: "Plugins";
+            note: "A plugin is a folder with plugin.json and widget.wasm. Plugins run sandboxed: no files, no network except hosts they list, and capped CPU time and memory. Restart NovaBar after adding or removing one.";
+            HorizontalLayout {
+                padding-top: 6px;
+                padding-bottom: 6px;
+                alignment: start;
+                Button { label: "Open plugins folder"; clicked => { root.open-plugins(); } }
+            }
+            Text { text: data.plugins-status; font-size: 11px; color: Palette.text; wrap: word-wrap; }
+            Text { text: data.plugins-dir; font-size: 11px; color: Palette.text-muted; wrap: word-wrap; }
+        }
+        Section {
             title: "About";
             Text { text: "NovaBar " + data.version; font-size: 12px; color: Palette.text; }
             Text { text: "Data: " + data.data-dir; font-size: 11px; color: Palette.text-muted; wrap: word-wrap; }
@@ -708,6 +723,7 @@ export component GalleryWindow inherits Window {
     callback setting-number(string, float);
     callback setting-hotkey(string, string);
     callback open-themes-folder();
+    callback open-plugins-folder();
     callback create-theme();
     callback search-changed(string);
     callback category-selected(int);
@@ -835,6 +851,7 @@ export component GalleryWindow inherits Window {
                 number(k, v) => { root.setting-number(k, v); }
                 hotkey(k, v) => { root.setting-hotkey(k, v); }
                 open-themes => { root.open-themes-folder(); }
+                open-plugins => { root.open-plugins-folder(); }
                 create-theme => { root.create-theme(); }
             }
 

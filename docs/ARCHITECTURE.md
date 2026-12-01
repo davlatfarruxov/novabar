@@ -28,7 +28,10 @@ novabar-app ──► novabar-ui ──► novabar-core
      │       ──► novabar-monitoring ──► novabar-core (+ windows on Windows)
      │       ──► novabar-storage ──► novabar-core
      │       ──► novabar-windows (Win32/DWM; empty on other OSes)
+     │       ──► novabar-plugins ──► novabar-core (+ wasmi)
      └──► novabar-integrations ──► novabar-core (also used by novabar-widgets for data types)
+
+plugins/* (wasm32) ──► novabar-plugin-sdk          (no dependency on the host crates)
 ```
 
 | Crate | Responsibility |
@@ -39,7 +42,9 @@ novabar-app ──► novabar-ui ──► novabar-core
 | `novabar-storage` | SQLite (bundled), embedded ordered migrations tracked with `PRAGMA user_version`. |
 | `novabar-windows` | Dock window styling, DWM materials, monitors/DPI, fullscreen detection, tray, hotkeys, autostart, single instance. |
 | `novabar-ui` | `.slint` design system and dock component; converts `WidgetView` → Slint model rows. |
-| `novabar-integrations` | Data providers (weather, currency, GitHub, uptime, git, Anthropic/OpenAI/DeepSeek), shared HTTPS client, endpoint/secret validation. |
+| `novabar-integrations` | Data providers (weather, currency, GitHub, uptime, git, Anthropic/OpenAI/DeepSeek, Gmail, Google Calendar, Spotify, plugin HTTPS), OAuth, shared HTTPS client, endpoint/secret validation. |
+| `novabar-plugins` | WebAssembly widget plugins: manifest validation, the wasmi sandbox (no imports, fuel, memory caps), `PluginWidget` adapter, folder loader. See [PLUGINS.md](PLUGINS.md). |
+| `novabar-plugin-sdk` | What plugin authors depend on: the `Plugin` trait and `export_plugin!` (JSON ABI). |
 | `novabar-app` | Composition root: startup, UI-thread controller, background runtime, platform layer. |
 
 ## 3. Threads

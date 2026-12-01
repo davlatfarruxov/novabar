@@ -5,6 +5,7 @@ pub mod currency;
 pub mod git;
 pub mod github;
 pub mod google;
+pub mod plugin_http;
 pub mod spotify;
 pub mod uptime;
 pub mod weather;
@@ -49,6 +50,7 @@ pub async fn fetch(http: &Http, provider: &str, params: &serde_json::Value, secr
         "google_calendar" => {
             to_json(google::calendar(http, google::CALENDAR_BASE, need(secret, provider)?, params, chrono::Utc::now()).await)
         }
+        "plugin_http" => plugin_http::fetch(http, params).await,
         "spotify" => to_json(spotify::player(http, spotify::BASE, need(secret, provider)?, params).await),
         "deepseek_balance" => to_json(ai::deepseek(http, ai::DEEPSEEK_BASE, need(secret, provider)?).await),
         other => Err(DataError::Invalid(format!("unknown provider `{other}`"))),

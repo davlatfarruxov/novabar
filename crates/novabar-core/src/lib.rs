@@ -7,6 +7,7 @@
 
 pub mod format;
 pub mod host;
+pub mod missing;
 pub mod integration;
 pub mod metrics;
 pub mod registry;

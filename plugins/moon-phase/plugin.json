@@ -1,0 +1,16 @@
+{
+  "id": "examples.moon-phase",
+  "name": "Moon Phase",
+  "version": "1.0.0",
+  "author": "NovaBar examples",
+  "description": "Today's moon phase, how much of it is lit and the next full and new moon. Computed locally from the mean lunar cycle (accurate to about half a day).",
+  "category": "productivity",
+  "icon": "M15.5 4.5a8 8 0 1 0 4 12a6.5 6.5 0 0 1-4-12z",
+  "default_size": "medium",
+  "update_secs": 600,
+  "config": [
+    { "key": "hemisphere", "label": "Hemisphere", "type": "choice",
+      "options": [["north", "Northern"], ["south", "Southern"]], "default": "north" }
+  ],
+  "permissions": { "system": false, "http": [] }
+}

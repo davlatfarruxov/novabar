@@ -8,4 +8,5 @@ publish = false
 [dependencies]
 novabar-brand.workspace = true
 novabar-update.workspace = true
+novabar-plugins.workspace = true
 serde_json.workspace = true

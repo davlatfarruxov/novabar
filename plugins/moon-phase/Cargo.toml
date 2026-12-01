@@ -1,0 +1,13 @@
+[package]
+name = "novabar-plugin-moon-phase"
+description = "Example NovaBar plugin: the current phase of the moon (computed, no network)."
+version = "1.0.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+novabar-plugin-sdk.workspace = true

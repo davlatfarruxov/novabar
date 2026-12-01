@@ -5,6 +5,9 @@
 //!   keygen <private-key-file>              create an update signing key (prints the public key)
 //!   sign --key <file> --msi <path> --url <https url> [--notes <text>] [--out latest.json]
 //!   verify --pubkey <base64> <latest.json> [<msi>]
+//!   plugin <crate dir> [--install <data dir>]
+//!                                          build a WebAssembly plugin, validate it like
+//!                                          the app does, package target/plugins/<id>/
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -37,6 +40,42 @@ fn arg_value(args: &[String], flag: &str) -> Option<String> {
 fn run(cmd: &mut Command) -> Result<(), String> {
     let status = cmd.status().map_err(|e| format!("{:?}: {e}", cmd.get_program()))?;
     status.success().then_some(()).ok_or_else(|| format!("{:?} failed: {status}", cmd.get_program()))
+}
+
+/// Build a plugin crate for wasm32, validate it with the app's own loader
+/// and package `plugin.json` + `widget.wasm`.
+fn plugin(args: &[String]) -> Result<(), String> {
+    let dir = PathBuf::from(args.first().ok_or("usage: plugin <crate dir> [--install <data dir>]")?);
+    let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let package = manifest
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("name = ").map(|v| v.trim_matches('"').to_owned()))
+        .ok_or("package name not found in Cargo.toml")?;
+    run(Command::new(env!("CARGO"))
+        .args(["build", "--release", "-p", &package, "--target", "wasm32-unknown-unknown"])
+        .current_dir(root()))?;
+    let wasm = root().join("target/wasm32-unknown-unknown/release").join(format!("{}.wasm", package.replace('-', "_")));
+    let parsed = novabar_plugins::Manifest::parse(
+        &std::fs::read_to_string(dir.join("plugin.json")).map_err(|e| format!("plugin.json: {e}"))?,
+    )
+    .map_err(|e| e.to_string())?;
+    let out = root().join("target/plugins").join(&parsed.id);
+    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    std::fs::copy(dir.join("plugin.json"), out.join("plugin.json")).map_err(|e| e.to_string())?;
+    std::fs::copy(&wasm, out.join("widget.wasm")).map_err(|e| e.to_string())?;
+    // Same checks as at app start: manifest, no imports, exports, instantiation.
+    let loaded = novabar_plugins::load_plugin(&out)?;
+    let size = std::fs::metadata(out.join("widget.wasm")).map_err(|e| e.to_string())?.len();
+    println!("{}  {}  {} KB  ok", loaded.descriptor.kind, out.display(), size / 1024);
+    if let Some(data) = arg_value(args, "--install") {
+        let dest = Path::new(&data).join("plugins").join(&parsed.id);
+        std::fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
+        for f in ["plugin.json", "widget.wasm"] {
+            std::fs::copy(out.join(f), dest.join(f)).map_err(|e| e.to_string())?;
+        }
+        println!("installed to {} (restart NovaBar)", dest.display());
+    }
+    Ok(())
 }
 
 fn icon(out: &Path) -> Result<(), String> {
@@ -159,6 +198,7 @@ fn main() -> ExitCode {
         "keygen" => keygen(rest),
         "sign" => sign(rest),
         "verify" => verify(rest),
+        "plugin" => plugin(rest),
         _ => {
             println!("{}", include_str!("main.rs").lines().take(8).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n"));
             Ok(())

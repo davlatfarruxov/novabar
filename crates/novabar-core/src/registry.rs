@@ -30,9 +30,30 @@ pub enum RegistryError {
     Config(#[from] ConfigError),
 }
 
+/// Constructor for kinds known only at run time (WebAssembly plugins).
+pub type DynamicCreate = std::sync::Arc<dyn Fn() -> Box<dyn Widget> + Send + Sync>;
+
+#[derive(Clone)]
+enum Creator {
+    Static(fn() -> Box<dyn Widget>),
+    Dynamic(DynamicCreate),
+}
+
+#[derive(Clone)]
+struct Entry {
+    descriptor: &'static WidgetDescriptor,
+    create: Creator,
+}
+
+impl std::fmt::Debug for Entry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.descriptor.kind)
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct WidgetRegistry {
-    factories: BTreeMap<&'static str, WidgetFactory>,
+    factories: BTreeMap<&'static str, Entry>,
 }
 
 impl WidgetRegistry {
@@ -41,11 +62,24 @@ impl WidgetRegistry {
     }
 
     pub fn register(&mut self, factory: WidgetFactory) -> Result<(), RegistryError> {
-        let kind = factory.descriptor.kind;
+        self.insert(Entry { descriptor: factory.descriptor, create: Creator::Static(factory.create) })
+    }
+
+    /// Register a kind whose constructor captures data (a loaded plugin).
+    pub fn register_dynamic(
+        &mut self,
+        descriptor: &'static WidgetDescriptor,
+        create: DynamicCreate,
+    ) -> Result<(), RegistryError> {
+        self.insert(Entry { descriptor, create: Creator::Dynamic(create) })
+    }
+
+    fn insert(&mut self, entry: Entry) -> Result<(), RegistryError> {
+        let kind = entry.descriptor.kind;
         if self.factories.contains_key(kind) {
             return Err(RegistryError::Duplicate(kind.to_owned()));
         }
-        self.factories.insert(kind, factory);
+        self.factories.insert(kind, entry);
         Ok(())
     }
 
@@ -69,7 +103,10 @@ impl WidgetRegistry {
             .factories
             .get(kind)
             .ok_or_else(|| RegistryError::UnknownKind(kind.to_owned()))?;
-        let mut widget = (factory.create)();
+        let mut widget = match &factory.create {
+            Creator::Static(f) => f(),
+            Creator::Dynamic(f) => f(),
+        };
         if !config.is_null() {
             widget.configure(config)?;
         }

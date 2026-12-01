@@ -10,6 +10,7 @@ cards.
   (each calls one documented API); with none in your dock it makes no network requests.
 
 Connecting Gmail, Google Calendar or Spotify: [`docs/ACCOUNTS.md`](docs/ACCOUNTS.md).
+Writing plugins: [`docs/PLUGINS.md`](docs/PLUGINS.md).
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design (framework
 choice, threading, widget contract, window management).
 
@@ -90,6 +91,7 @@ choice, threading, widget contract, window management).
 | Calendar Events: upcoming events of the primary Google Calendar (`calendar.events.readonly`); "Now" / next-in-N-min, all-day, location | `providers/google.rs`, `events.rs` | mock-server tests (cancelled/ended filtered, cap); widget tests for labels as time passes; design fixture |
 | Spotify: now playing on any device, progress, play/pause/next/previous via the Web API (403 → "needs Premium", 404 → "no active device", 204 → idle) | `providers/spotify.rs`, `spotify.rs` | mock-server tests; widget tests (one command at a time, never retried); design fixture. Spotify's hosts are blocked by the build VM's network proxy, so it was not called live |
 | Customize: account rows (Connect / Disconnect) and read-only list cards | `gallery.slint`, `components.slint` | live (screenshots) |
+| **Plugins**: sandboxed WebAssembly widgets (wasmi interpreter, no host imports, fuel + memory caps, validated manifest and replies); optional `system` and per-host HTTPS permissions; Rust SDK, example plugin, `cargo xtask plugin` | `novabar-plugins`, `novabar-plugin-sdk`, `plugins/moon-phase` | sandbox tests (WASI import refused, endless loop out of fuel, memory cap, hostile reply pointers, URL permission checks, crash → stopped); end-to-end test builds the example to wasm and drives it as a widget (~0.4 ms per update, debug); **live**: loaded at start-up, card + Settings → Plugins, hemisphere setting reached the plugin and was saved; broken plugin reported, removed plugin kept as an "Unavailable" card with its row intact |
 | Brightness: built-in panel via WMI (`WmiMonitorBrightness` / `WmiSetBrightness`), else external monitor via DDC/CI; Linux `/sys/class/backlight` (shown read-only without write permission) | `brightness.rs` (monitoring + widget) | sysfs fixture test (read, step, never fully off); widget tests; WMI/DDC compiled only. The build VM has no backlight, so live it reads "Not available" |
 | Settings page in Customize: theme, material, position, edge distance, behaviour switches, shortcuts, custom themes, about | `gallery.slint`, `controller.rs` | live (screenshots) |
 | Custom themes: JSON files in the themes folder, "Create theme from current", validated and size-capped | `themes.rs` | unit tests; live: custom theme applied to dock + window and persisted |
@@ -102,8 +104,10 @@ relying on those rows.
 
 ### Not yet implemented (roadmap)
 
-* **Remaining from the original brief:** dynamic (out-of-process/WASM) plugins. VS Code status and consumer AI app usage have
+* **Remaining from the original brief:** none beyond what's listed below. VS Code status and consumer AI app usage have
   no official API and are deliberately not built.
+* **Plugin follow-ups:** a signed plugin catalogue / install-from-file in the
+  gallery; hot reload without restarting.
 * **Phase 3 follow-ups:** album art; GPU
   temperature for AMD/Intel on Windows (needs vendor SDKs: ADLX / IGCL); Linux
   media (MPRIS over D-Bus) and volume (PipeWire/PulseAudio).

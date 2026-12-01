@@ -7,6 +7,9 @@ members = [
     "crates/novabar-monitoring",
     "crates/novabar-widgets",
     "crates/novabar-integrations",
+    "crates/novabar-plugins",
+    "crates/novabar-plugin-sdk",
+    "plugins/moon-phase",
     "crates/novabar-windows",
     "crates/novabar-ui",
     "crates/novabar-update",
@@ -30,6 +33,8 @@ novabar-storage = { path = "crates/novabar-storage" }
 novabar-monitoring = { path = "crates/novabar-monitoring" }
 novabar-widgets = { path = "crates/novabar-widgets" }
 novabar-integrations = { path = "crates/novabar-integrations" }
+novabar-plugins = { path = "crates/novabar-plugins" }
+novabar-plugin-sdk = { path = "crates/novabar-plugin-sdk" }
 novabar-windows = { path = "crates/novabar-windows" }
 novabar-ui = { path = "crates/novabar-ui" }
 novabar-update = { path = "crates/novabar-update" }

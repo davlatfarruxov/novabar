@@ -569,6 +569,8 @@ impl Controller {
             version: env!("CARGO_PKG_VERSION").into(),
             data_dir: self.data_dir.display().to_string().into(),
             themes_dir: crate::themes::themes_dir(&self.data_dir).display().to_string().into(),
+            plugins_dir: crate::plugins_dir(&self.data_dir).display().to_string().into(),
+            plugins_status: crate::PLUGIN_STATUS.get().map(String::as_str).unwrap_or("").into(),
         }
     }
 
@@ -671,6 +673,13 @@ impl Controller {
         self.refresh_settings_page();
     }
 
+    fn open_plugins_folder(&mut self) {
+        let dir = crate::plugins_dir(&self.data_dir);
+        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| platform::open_folder(&dir)) {
+            tracing::warn!(error = %e, "could not open plugins folder");
+        }
+    }
+
     fn open_themes_folder(&mut self) {
         let dir = crate::themes::themes_dir(&self.data_dir);
         if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| platform::open_folder(&dir)) {
@@ -742,6 +751,7 @@ impl Controller {
         g.on_setting_number(|key, v| with_controller(move |c| c.setting_number(key.as_str(), v)));
         g.on_setting_hotkey(|which, text| with_controller(move |c| c.setting_hotkey(which.as_str(), text.as_str())));
         g.on_open_themes_folder(|| with_controller(|c| c.open_themes_folder()));
+        g.on_open_plugins_folder(|| with_controller(|c| c.open_plugins_folder()));
         g.on_create_theme(|| with_controller(|c| c.create_theme()));
         g.on_search_changed(|q| {
             with_controller(move |c| {

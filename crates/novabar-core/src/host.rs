@@ -125,7 +125,15 @@ impl WidgetHost {
                     }
                     self.push(spec.instance_id.clone(), spec.size, spec.visible, widget, ctx, now)
                 }
-                Err(e) => errors.push((spec.instance_id.clone(), e.into())),
+                Err(e) => {
+                    // Keep unknown kinds (e.g. a removed plugin) as placeholders
+                    // so the next layout save does not delete them.
+                    if matches!(e, RegistryError::UnknownKind(_)) {
+                        let w = Box::new(crate::missing::MissingWidget::new(&spec.kind, spec.config.clone()));
+                        self.push(spec.instance_id.clone(), spec.size, spec.visible, w, ctx, now);
+                    }
+                    errors.push((spec.instance_id.clone(), e.into()))
+                }
             }
         }
         errors
@@ -518,11 +526,16 @@ mod tests {
         bad.kind = "missing".into();
         let mut hidden = spec("c", "hidden");
         hidden.visible = false;
-        let errs = host.load(&reg, &[spec("a", "one"), bad, hidden], &ctx, Instant::now());
-        assert_eq!(errs.len(), 1);
-        assert_eq!(host.len(), 1);
-        assert_eq!(host.specs().len(), 2, "hidden widgets are still persisted");
+        let mut invalid = spec("d", "x");
+        invalid.config = serde_json::json!({"label": 5});
+        let errs = host.load(&reg, &[spec("a", "one"), bad, hidden, invalid], &ctx, Instant::now());
+        assert_eq!(errs.len(), 2);
+        assert_eq!(host.len(), 2, "the unknown kind is kept as a placeholder");
+        let specs = host.specs();
+        assert_eq!(specs.len(), 3, "hidden widgets are still persisted");
+        assert_eq!((specs[1].kind.as_str(), &specs[1].config), ("missing", &serde_json::json!({"label": "x"})));
         assert_eq!(host.layout()[0].view.compact, "one");
+        assert_eq!(host.layout()[1].view.title, "Unavailable");
     }
 
     #[test]

@@ -15,7 +15,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-          targets: x86_64-pc-windows-gnu
+          targets: x86_64-pc-windows-gnu, wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - name: System packages
         run: |
@@ -32,18 +32,28 @@ jobs:
           NOVABAR_DATA_DIR=$RUNNER_TEMP/nb NOVABAR_EXIT_AFTER_MS=5000 SLINT_BACKEND=winit-software \
             xvfb-run -a ./target/debug/novabar
           grep -q "NovaBar exited cleanly" $RUNNER_TEMP/nb/logs/novabar.log
+      - name: Example plugin (wasm32, validated by the app's loader)
+        run: |
+          cargo clippy -p novabar-plugin-moon-phase --target wasm32-unknown-unknown -- -D warnings
+          cargo xtask plugin plugins/moon-phase
       - name: Build MSI
         run: cargo xtask msi
       - uses: actions/upload-artifact@v4
         with:
           name: novabar-msi
           path: target/dist/NovaBar-*-x64.msi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: example-plugins
+          path: target/plugins/
 
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - name: Tests (includes Win32 integration tests)
         run: cargo test --workspace

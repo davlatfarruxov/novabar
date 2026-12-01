@@ -28,6 +28,31 @@ use novabar_ui::DockWindow;
 
 use controller::Controller;
 
+/// Summary of plugin loading for the Settings page.
+pub static PLUGIN_STATUS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+pub fn plugins_dir(data_dir: &std::path::Path) -> PathBuf {
+    data_dir.join("plugins")
+}
+
+fn load_plugins(registry: &mut WidgetRegistry, data_dir: &std::path::Path) -> String {
+    let (loaded, failed) = novabar_plugins::load_dir(registry, &plugins_dir(data_dir));
+    for kind in &loaded {
+        tracing::info!(%kind, "plugin loaded");
+    }
+    for (path, why) in &failed {
+        tracing::warn!(plugin = %path.display(), error = %why, "plugin not loaded");
+    }
+    let mut lines = vec![match loaded.len() {
+        0 => "No plugins installed.".to_owned(),
+        n => format!("{n} plugin(s) loaded: {}", loaded.join(", ")),
+    }];
+    lines.extend(failed.iter().map(|(p, why)| {
+        format!("Not loaded: {} — {why}", p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default())
+    }));
+    lines.join("\n")
+}
+
 fn data_dir() -> anyhow::Result<PathBuf> {
     if let Some(dir) = std::env::var_os("NOVABAR_DATA_DIR") {
         return Ok(PathBuf::from(dir));
@@ -100,6 +125,7 @@ fn main() -> anyhow::Result<()> {
 
     let mut registry = WidgetRegistry::new();
     novabar_widgets::register_builtin(&mut registry)?;
+    let _ = PLUGIN_STATUS.set(load_plugins(&mut registry, &dir));
     let registry = Arc::new(registry);
 
     let mut storage = storage;

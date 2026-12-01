@@ -1,0 +1,20 @@
+[package]
+name = "novabar-plugins"
+description = "Sandboxed WebAssembly widget plugins for NovaBar."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+novabar-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+url.workspace = true
+wasmi = { version = "2.0.4", default-features = false, features = ["std", "validate", "stable", "auto-dispatch"] }
+
+[dev-dependencies]
+wat = "1"
