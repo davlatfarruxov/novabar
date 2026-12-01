@@ -1,10 +1,13 @@
 name: Release
 
-# Push a tag like v0.1.0 (matching the workspace version) to publish a GitHub
-# Release with the MSI, the example plugin and SHA-256 checksums.
+# Publish a GitHub Release with the MSI, the example plugin and SHA-256
+# checksums. Either push a tag like v0.1.0 (matching the workspace version),
+# or press "Run workflow" on this workflow in the Actions tab: it tags the
+# current main as v<workspace version> and publishes.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -22,10 +25,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libfontconfig-dev pkg-config mingw-w64 msitools wixl
-      - name: Tag matches the workspace version
+      - name: Release tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
-          test "${GITHUB_REF_NAME}" = "v${version}" || { echo "tag ${GITHUB_REF_NAME} != v${version}"; exit 1; }
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            test "${GITHUB_REF_NAME}" = "v${version}" || { echo "tag ${GITHUB_REF_NAME} != v${version}"; exit 1; }
+          elif gh release view "v${version}" >/dev/null 2>&1; then
+            echo "Release v${version} already exists; bump the version in Cargo.toml first."; exit 1
+          fi
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
       - name: Tests
         run: cargo test --workspace
       - name: Build MSI and example plugin
@@ -40,7 +51,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/* \
-            --title "NovaBar ${GITHUB_REF_NAME}" \
+          gh release create "${{ steps.tag.outputs.tag }}" dist/* \
+            --target "${GITHUB_SHA}" \
+            --title "NovaBar ${{ steps.tag.outputs.tag }}" \
             --generate-notes \
             --notes "Per-user installer (no admin rights). Not code-signed yet: Windows SmartScreen may show 'unknown publisher' - choose More info, then Run anyway. Verify downloads against SHA256SUMS.txt."

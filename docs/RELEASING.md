@@ -73,7 +73,9 @@ the app, then relaunches the installed version.
 ## Publishing a GitHub Release
 
 1. Bump `version` in the workspace `Cargo.toml` (e.g. `0.2.0`), commit, push.
-2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
+2. Either tag and push (`git tag v0.2.0 && git push origin v0.2.0`), or on
+   GitHub open **Actions → Release → Run workflow** (branch `main`), which
+   creates the `v<version>` tag itself.
 3. `.github/workflows/release.yml` checks that the tag matches the version,
    runs the tests, builds the MSI and the example plugin, and publishes a
    Release with `NovaBar-<version>-x64.msi`, `plugin-examples.moon-phase.zip`
