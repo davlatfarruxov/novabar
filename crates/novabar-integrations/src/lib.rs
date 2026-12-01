@@ -7,6 +7,7 @@
 //! shows verbatim.
 
 mod http;
+pub mod oauth;
 pub mod providers;
 mod secret;
 /// In-process HTTP server for tests (also used by other crates' tests).

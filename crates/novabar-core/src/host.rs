@@ -66,6 +66,7 @@ pub struct ActionResult {
     /// `(instance_id, state)` to persist.
     pub state: Option<(String, serde_json::Value)>,
     pub command: Option<crate::metrics::SystemCommand>,
+    pub account: Option<crate::widget::AccountAction>,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -325,7 +326,7 @@ impl WidgetHost {
         let h = &mut self.widgets[i];
         match h.widget.config_schema().iter().find(|f| f.key == key) {
             None => return Err(ConfigError::Invalid(format!("unknown option `{key}`")).into()),
-            Some(f) if matches!(f.kind, crate::widget::ConfigFieldKind::Secret { .. }) => {
+            Some(f) if matches!(f.kind, crate::widget::ConfigFieldKind::Secret { .. } | crate::widget::ConfigFieldKind::Account { .. }) => {
                 return Err(ConfigError::Invalid("secrets are stored in the credential vault, not config".into()).into())
             }
             Some(_) => {}
@@ -448,6 +449,7 @@ impl WidgetHost {
                 None
             },
             command: outcome.command,
+            account: outcome.account,
         }
     }
 }

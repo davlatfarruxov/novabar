@@ -39,16 +39,23 @@ pub struct Scheduler {
     entries: HashMap<String, Entry>,
     tx: mpsc::UnboundedSender<Fetched>,
     generation: u64,
-    secret_lookup: fn(&str) -> Option<String>,
+    secrets: SecretStore,
+}
+
+/// Access to the OS credential store (injected so tests need no vault).
+#[derive(Clone, Copy)]
+pub struct SecretStore {
+    pub get: fn(&str) -> Option<String>,
+    pub set: fn(&str, &str) -> std::io::Result<()>,
 }
 
 impl Scheduler {
-    pub fn new(tx: mpsc::UnboundedSender<Fetched>, secret_lookup: fn(&str) -> Option<String>) -> Self {
+    pub fn new(tx: mpsc::UnboundedSender<Fetched>, secrets: SecretStore) -> Self {
         let http = Http::new();
         if let Err(e) = &http {
             tracing::error!(error = %e, "HTTP client unavailable; integrations disabled");
         }
-        Self { http, entries: HashMap::new(), tx, generation: 0, secret_lookup }
+        Self { http, entries: HashMap::new(), tx, generation: 0, secrets }
     }
 
     /// Reconcile with the widgets' current requests.
@@ -81,14 +88,14 @@ impl Scheduler {
             e.in_flight = true;
             let (id, req, generation, tx) = (id.clone(), e.req.clone(), e.generation, self.tx.clone());
             let http = self.http.clone();
-            let lookup = self.secret_lookup;
+            let secrets = self.secrets;
             tokio::spawn(async move {
                 // Run the fetch in its own task so a panic in a provider still
                 // produces a result; otherwise the entry would stay in flight forever.
                 let fetch = tokio::spawn(async move {
                     match http {
                         Err(e) => Err(DataError::Unavailable(format!("TLS setup failed: {e}"))),
-                        Ok(http) => fetch_one(&http, &req, lookup).await,
+                        Ok(http) => fetch_one(&http, &req, secrets).await,
                     }
                 });
                 let result = fetch.await.unwrap_or_else(|e| {
@@ -149,23 +156,35 @@ fn next_delay(req: &DataRequest, result: &DataResult, failures: &mut u32) -> Dur
     }
 }
 
-async fn fetch_one(http: &Http, req: &DataRequest, lookup: fn(&str) -> Option<String>) -> DataResult {
+async fn fetch_one(http: &Http, req: &DataRequest, secrets: SecretStore) -> DataResult {
     let secret = match req.secret {
         Some(name) => {
             let name = name.to_owned();
-            tokio::task::spawn_blocking(move || lookup(&name).map(Secret::new)).await.ok().flatten()
+            let get = secrets.get;
+            tokio::task::spawn_blocking(move || get(&name).map(Secret::new)).await.ok().flatten()
         }
         None => None,
     };
     if secret.is_none() && providers::requires_secret(req.provider) {
         return Err(DataError::MissingSecret(req.secret.unwrap_or_default().to_owned()));
     }
+    // OAuth providers: the stored secret is a grant; exchange it for an access token.
+    let secret = match (providers::oauth_account(req.provider), secret) {
+        (Some(spec), Some(grant)) => {
+            let set = secrets.set;
+            let persist = move |g: &Secret| set(spec.account, g.expose()).map_err(|e| e.to_string());
+            Some(novabar_integrations::oauth::access_token(http, spec, spec.token_url, &grant, &persist).await?)
+        }
+        (_, s) => s,
+    };
     providers::fetch(http, req.provider, &req.params, secret.as_ref()).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const NO_SECRETS: SecretStore = SecretStore { get: |_| None, set: |_, _| Ok(()) };
 
     fn req(provider: &'static str, secret: Option<&'static str>) -> DataRequest {
         DataRequest { provider, params: serde_json::json!({"x": 1}), interval: Duration::from_secs(600), secret }
@@ -193,7 +212,7 @@ mod tests {
     #[tokio::test]
     async fn missing_secret_short_circuits_without_network() {
         let (tx, mut rx) = mpsc::unbounded_channel();
-        let mut s = Scheduler::new(tx, |_| None);
+        let mut s = Scheduler::new(tx, NO_SECRETS);
         let t0 = Instant::now();
         s.sync(vec![("gh#0".into(), req("github", Some("github_token")))], t0);
         assert_eq!(s.next_deadline(), Some(t0));
@@ -212,7 +231,7 @@ mod tests {
     async fn panicking_fetch_still_reports() {
         let (tx, mut rx) = mpsc::unbounded_channel();
         // The secret lookup runs inside the fetch task; make it panic.
-        let mut s = Scheduler::new(tx, |_| panic!("boom"));
+        let mut s = Scheduler::new(tx, SecretStore { get: |_| panic!("boom"), set: |_, _| Ok(()) });
         let t0 = Instant::now();
         s.sync(vec![("x#0".into(), req("github", Some("t")))], t0);
         s.start_due(t0);
@@ -225,7 +244,7 @@ mod tests {
     #[tokio::test]
     async fn changed_requests_discard_stale_results() {
         let (tx, mut rx) = mpsc::unbounded_channel();
-        let mut s = Scheduler::new(tx, |_| None);
+        let mut s = Scheduler::new(tx, NO_SECRETS);
         let t0 = Instant::now();
         s.sync(vec![("w#0".into(), req("github", Some("t")))], t0);
         s.start_due(t0);

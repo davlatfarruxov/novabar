@@ -83,7 +83,7 @@ impl Widget for Todo {
             .items
             .iter()
             .filter(|i| !(self.config.hide_completed && i.done))
-            .map(|i| ListItem { id: i.id, text: i.text.clone(), done: i.done })
+            .map(|i| ListItem { id: i.id, text: i.text.clone(), done: i.done, secondary: String::new() })
             .collect();
         WidgetView {
             compact: match open {
@@ -101,6 +101,7 @@ impl Widget for Todo {
                 items,
                 placeholder: if total >= MAX_ITEMS { "List is full".into() } else { "Add a task…".into() },
                 can_add: total < MAX_ITEMS,
+                readonly: false,
             }),
         }
     }

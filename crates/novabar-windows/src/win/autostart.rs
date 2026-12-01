@@ -101,9 +101,21 @@ pub fn attach_parent_console() -> bool {
 
 /// Open a folder in File Explorer.
 pub fn open_folder(path: &std::path::Path) -> std::io::Result<()> {
+    shell_open(&path.to_string_lossy())
+}
+
+/// Open an `https://` URL in the default browser (OAuth consent pages).
+pub fn open_url(url: &str) -> std::io::Result<()> {
+    if !url.starts_with("https://") {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "only https URLs are opened"));
+    }
+    shell_open(url)
+}
+
+fn shell_open(target: &str) -> std::io::Result<()> {
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-    let p = wide(&path.to_string_lossy());
+    let p = wide(target);
     // SAFETY: valid NUL-terminated strings; returns >32 on success.
     let r = unsafe { ShellExecuteW(None, windows::core::w!("open"), windows::core::PCWSTR(p.as_ptr()), None, None, SW_SHOWNORMAL) };
     if r.0 as isize > 32 {

@@ -66,6 +66,14 @@ pub fn open_folder(path: &std::path::Path) -> std::io::Result<()> {
     std::process::Command::new("xdg-open").arg(path).spawn().map(|_| ())
 }
 
+/// Open an `https://` URL in the desktop's browser.
+pub fn open_url(url: &str) -> std::io::Result<()> {
+    if !url.starts_with("https://") {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "only https URLs are opened"));
+    }
+    std::process::Command::new("xdg-open").arg(url).spawn().map(|_| ())
+}
+
 pub const IS_WINDOWS: bool = false;
 
 // ---- secrets (development fallback) -------------------------------------

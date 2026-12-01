@@ -179,6 +179,22 @@ widget.data_request() ──► Scheduler (runtime thread) ──spawn──► 
 * Widgets keep their last good data through transient failures (marked
   "offline"), but drop it after auth/config errors so stale figures for the
   wrong account or city are never shown.
+* **OAuth accounts** (Gmail, Google Calendar, Spotify; setup in
+  [ACCOUNTS.md](ACCOUNTS.md)). The widget's `DataRequest::secret` names the
+  account. The vault holds a `StoredGrant` (client id, optional client secret,
+  refresh token). Before the call, the scheduler exchanges it for an access
+  token (`oauth::access_token`, in-memory cache, refreshes serialised,
+  rotated refresh tokens written back). A Connect/Disconnect button (card or
+  Customize) returns `ActionOutcome::account`. The runtime then runs
+  `accounts::run`: it binds `127.0.0.1:43117`, opens the consent URL
+  (PKCE S256 + random `state`), waits up to 5 minutes for the redirect,
+  exchanges the code, stores the grant and wakes the widgets via
+  `secret_changed`. Results reach the user as tray notifications.
+* **Commands over the data channel** (Spotify play/next): the widget puts the
+  command in its `DataRequest::params`. The changed request is fetched at
+  once, the provider performs the command and then reads the state, and the
+  reply (success or error) clears the command. So a command runs at most once
+  and is never retried by backoff.
 
 ## 9. Monitoring sources
 

@@ -21,6 +21,7 @@ export struct ListItemData {
     id: int,
     text: string,
     done: bool,
+    secondary: string,
 }
 
 export struct WidgetData {
@@ -43,6 +44,7 @@ export struct WidgetData {
     items: [ListItemData],
     placeholder: string,
     can-add: bool,
+    readonly: bool,
     text: string,
     headline: string,
     subline: string,
@@ -358,17 +360,24 @@ component ListBody inherits VerticalLayout {
                 border-radius: 6px;
                 background: row-ta.has-hover && root.interactive ? Palette.surface-raised : transparent;
                 row-ta := TouchArea {
-                    enabled: root.interactive;
-                    mouse-cursor: pointer;
+                    enabled: root.interactive && !data.readonly;
+                    mouse-cursor: data.readonly ? default : pointer;
                     clicked => { root.item-toggled(item.id); }
                 }
                 HorizontalLayout {
                     padding-left: 2px;
                     padding-right: 2px;
                     spacing: 7px;
-                    Checkbox {
+                    if !data.readonly: Checkbox {
                         checked: item.done;
                         y: (parent.height - self.height) / 2;
+                    }
+                    if item.secondary != "": Text {
+                        text: item.secondary;
+                        font-size: 10px;
+                        min-width: 42px;
+                        color: Palette.accent-alt;
+                        vertical-alignment: center;
                     }
                     Text {
                         text: item.text;
@@ -378,7 +387,7 @@ component ListBody inherits VerticalLayout {
                         overflow: elide;
                         horizontal-stretch: 1;
                     }
-                    if row-ta.has-hover && root.interactive: IconButton {
+                    if row-ta.has-hover && root.interactive && !data.readonly: IconButton {
                         icon: Glyphs.close;
                         size: 16px;
                         tooltip: "Remove task";
@@ -388,7 +397,7 @@ component ListBody inherits VerticalLayout {
                 }
             }
             if data.items.length == 0: Text {
-                text: "Nothing yet";
+                text: data.readonly ? data.placeholder : "Nothing yet";
                 font-size: 11px;
                 color: Palette.text-muted;
             }

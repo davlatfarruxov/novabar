@@ -107,11 +107,17 @@ fn apply_view(d: &mut WidgetData, v: &WidgetView) {
             d.items = model(
                 l.items
                     .iter()
-                    .map(|i| ListItemData { id: i.id, text: i.text.as_str().into(), done: i.done })
+                    .map(|i| ListItemData {
+                        id: i.id,
+                        text: i.text.as_str().into(),
+                        done: i.done,
+                        secondary: i.secondary.as_str().into(),
+                    })
                     .collect(),
             );
             d.placeholder = l.placeholder.as_str().into();
-            d.can_add = l.can_add;
+            d.can_add = l.can_add && !l.readonly;
+            d.readonly = l.readonly;
         }
         WidgetBody::Text(t) => {
             d.body = 3;
@@ -281,6 +287,11 @@ fn config_fields(info: &InstanceInfo, secret_set: &dyn Fn(&str) -> bool) -> Vec<
                 ConfigFieldKind::Secret { hint } => {
                     // Only whether a key exists is shown, never its value.
                     d.kind = 4;
+                    d.secret_set = secret_set(f.key);
+                    d.hint = (*hint).into();
+                }
+                ConfigFieldKind::Account { hint } => {
+                    d.kind = 5;
                     d.secret_set = secret_set(f.key);
                     d.hint = (*hint).into();
                 }

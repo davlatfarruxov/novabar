@@ -113,9 +113,10 @@ impl Widget for Goals {
             health: Health::Normal,
             history: Vec::new(),
             body: WidgetBody::List(ListView {
-                items: self.state.goals.iter().map(|g| ListItem { id: g.id, text: g.text.clone(), done: g.done }).collect(),
+                items: self.state.goals.iter().map(|g| ListItem { id: g.id, text: g.text.clone(), done: g.done, secondary: String::new() }).collect(),
                 placeholder: if total >= MAX_GOALS { "Up to 10 goals".into() } else { "Add a daily goal…".into() },
                 can_add: total < MAX_GOALS,
+                readonly: false,
             }),
         }
     }

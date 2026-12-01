@@ -13,7 +13,7 @@ export struct CategoryData {
 export struct ConfigFieldData {
     key: string,
     label: string,
-    kind: int,           // 0 bool, 1 choice, 2 number, 3 text, 4 secret
+    kind: int,           // 0 bool, 1 choice, 2 number, 3 text, 4 secret, 5 account
     bool-value: bool,
     choice-labels: [string],
     choice-values: [string],
@@ -273,20 +273,20 @@ component SecretEditor inherits VerticalLayout {
     callback save(string);
     callback remove();
     spacing: 4px;
-    HorizontalLayout {
-        spacing: 6px;
+    // Label and status stack vertically and wrap so long store names
+    // ("Windows Credential Manager") never widen the settings panel.
+    VerticalLayout {
         Text {
             text: field.label;
             font-size: 12px;
             color: Palette.text-muted;
-            vertical-alignment: center;
-            horizontal-stretch: 1;
+            overflow: elide;
         }
         Text {
             text: field.secret-set ? "Saved in " + GalleryText.secret-store : "Not set";
             font-size: 11px;
             color: field.secret-set ? Palette.accent-alt : Palette.warning;
-            vertical-alignment: center;
+            wrap: word-wrap;
         }
     }
     HorizontalLayout {
@@ -306,6 +306,31 @@ component SecretEditor inherits VerticalLayout {
         if field.secret-set: Button {
             label: "Remove";
             clicked => { root.remove(); }
+        }
+    }
+}
+
+component AccountEditor inherits VerticalLayout {
+    in property <ConfigFieldData> field;
+    callback account(bool);
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 6px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: field.label; font-size: 12px; color: Palette.text-muted; overflow: elide; }
+            Text {
+                text: field.secret-set ? "Connected · " + GalleryText.secret-store : field.hint;
+                font-size: 11px;
+                color: field.secret-set ? Palette.accent-alt : Palette.text-muted;
+                wrap: word-wrap;
+            }
+        }
+        Button {
+            label: field.secret-set ? "Disconnect" : "Connect";
+            primary: !field.secret-set;
+            clicked => { root.account(!field.secret-set); }
         }
     }
 }
@@ -337,6 +362,7 @@ component InstanceRow inherits Rectangle {
     callback set-text(string, string);
     callback save-secret(string, string);
     callback remove-secret(string);
+    callback account(string, bool);
     property <bool> open;
 
     border-radius: 12px;
@@ -413,6 +439,11 @@ component InstanceRow inherits Rectangle {
                 field: f;
                 save(v) => { root.save-secret(f.key, v); }
                 remove => { root.remove-secret(f.key); }
+              }
+              if f.kind == 5: AccountEditor {
+                padding-top: 2px;
+                field: f;
+                account(c) => { root.account(f.key, c); }
               }
               if f.kind <= 2: SettingRow {
                 label: f.label;
@@ -691,6 +722,7 @@ export component GalleryWindow inherits Window {
     callback set-text(string, string, string);
     callback save-secret(string, string);
     callback remove-secret(string);
+    callback account(string, bool);
 
     HorizontalLayout {
         // ---- catalog ----------------------------------------------------
@@ -712,6 +744,9 @@ export component GalleryWindow inherits Window {
                         text: root.page == 0 ? "Pick widgets for your dock. Previews show live data." : "How the dock looks and behaves.";
                         font-size: 12px;
                         color: Palette.text-muted;
+                        // Elide rather than force the window wider than its default size.
+                        overflow: elide;
+                        min-width: 120px;
                     }
                 }
                 Pill {
@@ -729,7 +764,8 @@ export component GalleryWindow inherits Window {
                 Rectangle { horizontal-stretch: 1; }
                 Rectangle {
                     visible: root.page == 0;
-                    width: 260px;
+                    min-width: 150px;
+                    preferred-width: 260px;
                     height: 34px;
                     y: (parent.height - self.height) / 2;
                     border-radius: 10px;
@@ -875,6 +911,7 @@ export component GalleryWindow inherits Window {
                             set-text(k, v) => { root.set-text(inst.instance-id, k, v); }
                             save-secret(k, v) => { root.save-secret(k, v); }
                             remove-secret(k) => { root.remove-secret(k); }
+                            account(k, c) => { root.account(k, c); }
                         }
                         if root.instances.length == 0: Text {
                             text: "Your dock is empty. Add a widget from the gallery.";

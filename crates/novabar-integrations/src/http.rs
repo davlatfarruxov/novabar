@@ -55,19 +55,79 @@ impl Http {
 
     /// GET a JSON document with the given headers.
     pub(crate) async fn get_json(&self, url: Url, headers: &[(&str, &str)]) -> Result<serde_json::Value, DataError> {
+        let resp = self.client.get(url).headers(Self::header_map(headers)?).send().await.map_err(transport_error)?;
+        let resp = check_status(resp)?;
+        let bytes = read_capped(resp).await?;
+        serde_json::from_slice(&bytes).map_err(|e| DataError::Invalid(format!("not JSON ({e})")))
+    }
+}
+
+/// Body of a response that may legitimately be empty (204, or a command
+/// endpoint that answers with no content).
+pub(crate) enum Body {
+    Empty,
+    Json(serde_json::Value),
+}
+
+impl Http {
+    fn header_map(headers: &[(&str, &str)]) -> Result<HeaderMap, DataError> {
         let mut map = HeaderMap::new();
         for (k, v) in headers {
             let name = HeaderName::from_bytes(k.as_bytes()).map_err(|e| DataError::Invalid(e.to_string()))?;
-            let mut value = HeaderValue::from_str(v).map_err(|_| DataError::NotConfigured("Key contains invalid characters".into()))?;
+            let mut value =
+                HeaderValue::from_str(v).map_err(|_| DataError::NotConfigured("Key contains invalid characters".into()))?;
             if k.eq_ignore_ascii_case("authorization") || k.to_ascii_lowercase().contains("key") {
                 value.set_sensitive(true);
             }
             map.insert(name, value);
         }
-        let resp = self.client.get(url).headers(map).send().await.map_err(transport_error)?;
+        Ok(map)
+    }
+
+    /// Send `method` with optional headers; an empty/204 body is not an error.
+    pub(crate) async fn send(
+        &self,
+        method: reqwest::Method,
+        url: Url,
+        headers: &[(&str, &str)],
+    ) -> Result<Body, DataError> {
+        let resp = self
+            .client
+            .request(method, url)
+            .headers(Self::header_map(headers)?)
+            .header(reqwest::header::CONTENT_LENGTH, "0")
+            .send()
+            .await
+            .map_err(transport_error)?;
         let resp = check_status(resp)?;
         let bytes = read_capped(resp).await?;
-        serde_json::from_slice(&bytes).map_err(|e| DataError::Invalid(format!("not JSON ({e})")))
+        if bytes.iter().all(u8::is_ascii_whitespace) {
+            return Ok(Body::Empty);
+        }
+        serde_json::from_slice(&bytes).map(Body::Json).map_err(|e| DataError::Invalid(format!("not JSON ({e})")))
+    }
+
+    /// POST an `application/x-www-form-urlencoded` body (OAuth token
+    /// endpoints). Returns the status and the parsed JSON body even for 4xx,
+    /// because OAuth errors are reported in the body.
+    pub(crate) async fn post_form(&self, url: Url, form: &[(&str, &str)]) -> Result<(u16, serde_json::Value), DataError> {
+        let body = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(form).finish();
+        let resp = self
+            .client
+            .post(url)
+            .header(reqwest::header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .header(reqwest::header::ACCEPT, "application/json")
+            .body(body)
+            .send()
+            .await
+            .map_err(transport_error)?;
+        let status = resp.status().as_u16();
+        if status == 429 || status >= 500 {
+            return Err(check_status(resp).err().unwrap_or(DataError::Unavailable("server error".into())));
+        }
+        let bytes = read_capped(resp).await?;
+        let json = serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null);
+        Ok((status, json))
     }
 }
 

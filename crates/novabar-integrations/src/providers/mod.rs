@@ -4,6 +4,8 @@ pub mod ai;
 pub mod currency;
 pub mod git;
 pub mod github;
+pub mod google;
+pub mod spotify;
 pub mod uptime;
 pub mod weather;
 
@@ -14,10 +16,22 @@ use crate::{Http, Secret};
 /// Whether a provider cannot work at all without its credential.
 /// (`github_actions` works anonymously for public repositories.)
 pub fn requires_secret(provider: &str) -> bool {
-    matches!(provider, "github" | "anthropic_usage" | "openai_costs" | "deepseek_balance")
+    matches!(provider, "github" | "anthropic_usage" | "openai_costs" | "deepseek_balance") || oauth_account(provider).is_some()
 }
 
-/// Fetch data for `provider`. `secret` is the resolved credential, if any.
+/// The OAuth account a provider signs in with; its `secret` is a stored grant
+/// that is exchanged for an access token before the call.
+pub fn oauth_account(provider: &str) -> Option<&'static crate::oauth::AccountSpec> {
+    match provider {
+        "gmail" => Some(&crate::oauth::GMAIL),
+        "google_calendar" => Some(&crate::oauth::GOOGLE_CALENDAR),
+        "spotify" => Some(&crate::oauth::SPOTIFY),
+        _ => None,
+    }
+}
+
+/// Fetch data for `provider`. `secret` is the resolved credential, if any
+/// (for OAuth providers: the access token, see [`oauth_account`]).
 pub async fn fetch(http: &Http, provider: &str, params: &serde_json::Value, secret: Option<&Secret>) -> DataResult {
     match provider {
         "weather" => to_json(weather::fetch(http, weather::BASE, weather::GEO_BASE, params).await),
@@ -28,6 +42,14 @@ pub async fn fetch(http: &Http, provider: &str, params: &serde_json::Value, secr
         "git_status" => to_json(git::status(params).await),
         "anthropic_usage" => to_json(ai::anthropic(http, ai::ANTHROPIC_BASE, need(secret, provider)?, chrono::Utc::now()).await),
         "openai_costs" => to_json(ai::openai(http, ai::OPENAI_BASE, need(secret, provider)?, chrono::Utc::now()).await),
+        "gmail" => {
+            let show = params.get("show_messages").and_then(|v| v.as_bool()).unwrap_or(true);
+            to_json(google::gmail(http, google::GMAIL_BASE, need(secret, provider)?, show).await)
+        }
+        "google_calendar" => {
+            to_json(google::calendar(http, google::CALENDAR_BASE, need(secret, provider)?, params, chrono::Utc::now()).await)
+        }
+        "spotify" => to_json(spotify::player(http, spotify::BASE, need(secret, provider)?, params).await),
         "deepseek_balance" => to_json(ai::deepseek(http, ai::DEEPSEEK_BASE, need(secret, provider)?).await),
         other => Err(DataError::Invalid(format!("unknown provider `{other}`"))),
     }

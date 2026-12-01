@@ -46,6 +46,8 @@ pub enum Command {
     SetPaused(bool),
     /// A credential was saved or removed: refetch the integrations using it.
     SecretChanged(String),
+    /// Connect or disconnect an OAuth account (gallery button).
+    Account(novabar_core::AccountAction),
     /// Check the update feed now (tray menu; Windows only).
     #[cfg_attr(not(windows), allow(dead_code))]
     CheckUpdatesNow,
@@ -175,6 +177,8 @@ struct Runtime {
     pending_state: HashMap<String, serde_json::Value>,
     state_deadline: Option<Instant>,
     preview_deadline: Option<Instant>,
+    /// Account sign-ins/outs report the credential they changed here.
+    accounts_done: mpsc::UnboundedSender<String>,
 }
 
 impl Runtime {
@@ -277,6 +281,12 @@ impl Runtime {
                     tracing::debug!(?cmd, "system command from widget");
                     self.monitor.command(cmd);
                 }
+                if let Some(account) = result.account {
+                    tokio::spawn(crate::accounts::run(account, self.accounts_done.clone()));
+                }
+                // An action may change what a widget wants fetched (e.g. a
+                // Spotify "next" command rides on its data request).
+                self.sync_integrations();
             }
             Command::Add(kind) => match self.host.add(&self.registry, &kind, &ctx, Instant::now()) {
                 Ok(id) => {
@@ -333,6 +343,9 @@ impl Runtime {
                 }
             }
             Command::SecretChanged(name) => self.scheduler.secret_changed(&name, Instant::now()),
+            Command::Account(action) => {
+                tokio::spawn(crate::accounts::run(action, self.accounts_done.clone()));
+            }
             Command::SetPaused(p) => {
                 let resumed = self.paused && !p;
                 self.paused = p;
@@ -374,12 +387,16 @@ async fn run(
     let mut snap_rx = monitor.subscribe();
     let (persist_tx, persist_rx) = mpsc::unbounded_channel();
     let (fetch_tx, mut fetch_rx) = mpsc::unbounded_channel();
+    let (accounts_tx, mut accounts_rx) = mpsc::unbounded_channel::<String>();
     let persister = tokio::spawn(persistence_task(storage.clone(), persist_rx));
 
     let snapshot = snap_rx.borrow().clone();
     let mut rt = Runtime {
         monitor,
-        scheduler: crate::integrations::Scheduler::new(fetch_tx, crate::platform::secret_get),
+        scheduler: crate::integrations::Scheduler::new(
+            fetch_tx,
+            crate::integrations::SecretStore { get: crate::platform::secret_get, set: crate::platform::secret_set },
+        ),
         registry,
         host: WidgetHost::new(),
         snapshot,
@@ -390,6 +407,7 @@ async fn run(
         pending_state: HashMap::new(),
         state_deadline: None,
         preview_deadline: None,
+        accounts_done: accounts_tx,
     };
     {
         let snap = rt.snapshot.clone();
@@ -436,6 +454,13 @@ async fn run(
                     if let Some(change) = rt.host.deliver(&id, &result) {
                         rt.push_views(vec![change]);
                     }
+                    rt.sync_integrations();
+                }
+            }
+            Some(secret) = accounts_rx.recv() => {
+                rt.scheduler.secret_changed(&secret, Instant::now());
+                if rt.gallery_open {
+                    push_gallery(rt.gallery_data(false, None));
                 }
             }
             _ = preview => {

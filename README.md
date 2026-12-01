@@ -9,6 +9,7 @@ cards.
 * Local-first: no telemetry. NovaBar only goes online for integration widgets you add
   (each calls one documented API); with none in your dock it makes no network requests.
 
+Connecting Gmail, Google Calendar or Spotify: [`docs/ACCOUNTS.md`](docs/ACCOUNTS.md).
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design (framework
 choice, threading, widget contract, window management).
 
@@ -84,6 +85,11 @@ choice, threading, widget contract, window management).
 | Daily Goals (≤10, reset each day, streak + best) | `goals.rs` | unit tests (streaks, gaps, limits); live in the dock |
 | Widget notifications → Windows toast via the tray icon (respects quiet hours) | `widget.rs` (`take_notification`), `shell.rs` (`notify`) | raised and routed live; Windows display compiled only |
 | Wi-Fi: network name + signal (WlanAPI); Linux `/proc/net/wireless` | `wifi.rs` (monitoring + widget) | parser and fixture tests; WlanAPI compiled only |
+| OAuth 2.0 sign-in (authorization code + PKCE, loopback redirect bound to 127.0.0.1, `state` check, 5-min timeout); user-registered client IDs; only the refresh token is stored (Credential Manager), access tokens in memory; rotated refresh tokens written back; Google tokens revoked on Disconnect | `novabar-integrations/src/oauth.rs`, `accounts.rs` | RFC 7636 test vector, loopback tests (wrong state / other paths ignored, cancel, timeout), full flow + refresh rotation + revoked grant vs. mock provider. **Live** against real Google with a fake client: the app opened the real consent URL, received the loopback redirect, and Google's token endpoint rejected the client (shown as "client ID or secret was rejected"); a fake stored grant was rejected by Google's refresh (card: "Sign-in expired"). A successful sign-in needs a real client and was not done |
+| Gmail: unread inbox count + newest unread senders/subjects (`gmail.metadata`, no bodies; option to hide subjects) | `providers/google.rs`, `gmail.rs` | mock-server tests (headers, label filters, id validation, 401); connected card checked with the design fixture |
+| Calendar Events: upcoming events of the primary Google Calendar (`calendar.events.readonly`); "Now" / next-in-N-min, all-day, location | `providers/google.rs`, `events.rs` | mock-server tests (cancelled/ended filtered, cap); widget tests for labels as time passes; design fixture |
+| Spotify: now playing on any device, progress, play/pause/next/previous via the Web API (403 → "needs Premium", 404 → "no active device", 204 → idle) | `providers/spotify.rs`, `spotify.rs` | mock-server tests; widget tests (one command at a time, never retried); design fixture. Spotify's hosts are blocked by the build VM's network proxy, so it was not called live |
+| Customize: account rows (Connect / Disconnect) and read-only list cards | `gallery.slint`, `components.slint` | live (screenshots) |
 | Brightness: built-in panel via WMI (`WmiMonitorBrightness` / `WmiSetBrightness`), else external monitor via DDC/CI; Linux `/sys/class/backlight` (shown read-only without write permission) | `brightness.rs` (monitoring + widget) | sysfs fixture test (read, step, never fully off); widget tests; WMI/DDC compiled only. The build VM has no backlight, so live it reads "Not available" |
 | Settings page in Customize: theme, material, position, edge distance, behaviour switches, shortcuts, custom themes, about | `gallery.slint`, `controller.rs` | live (screenshots) |
 | Custom themes: JSON files in the themes folder, "Create theme from current", validated and size-capped | `themes.rs` | unit tests; live: custom theme applied to dock + window and persisted |
@@ -96,9 +102,7 @@ relying on those rows.
 
 ### Not yet implemented (roadmap)
 
-* **Remaining from the original brief:** Gmail and Calendar Events (need OAuth);
-  Spotify Web API (playback control already works via Now Playing); dynamic
-  (out-of-process/WASM) plugins. VS Code status and consumer AI app usage have
+* **Remaining from the original brief:** dynamic (out-of-process/WASM) plugins. VS Code status and consumer AI app usage have
   no official API and are deliberately not built.
 * **Phase 3 follow-ups:** album art; GPU
   temperature for AMD/Intel on Windows (needs vendor SDKs: ADLX / IGCL); Linux
@@ -107,9 +111,8 @@ relying on those rows.
   VS Code status have no official API; NovaBar does not scrape web sessions or
   read other apps' private files. Gemini API spend lives in Google Cloud Billing
   (a possible future integration).
-* **Phase 4 follow-ups:** Spotify Web API (needs OAuth with a user-registered
-  client ID; playback control already works through Now Playing), Gmail and
-  calendar events (OAuth), multiple GitHub accounts.
+* **Phase 4 follow-ups:** multiple GitHub/Google accounts; Microsoft 365
+  mail/calendar (Graph API).
 * **Still to do:** run CI on real Windows and install the MSI on Windows 10/11;
   code signing (Authenticode) of the .exe and MSI; configurable hotkeys;
   GPU-renderer profiling on real hardware.

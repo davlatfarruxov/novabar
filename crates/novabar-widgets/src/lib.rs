@@ -4,6 +4,7 @@
 //! learns about them through [`register_builtin`], so adding a widget never
 //! touches the dock itself.
 
+mod account;
 pub mod ai;
 pub mod battery;
 pub mod brightness;
@@ -13,14 +14,17 @@ pub mod cpu;
 pub mod currency;
 pub mod deployment;
 pub mod disk;
+pub mod events;
 pub mod git;
 pub mod github;
+pub mod gmail;
 pub mod goals;
 pub mod gpu;
 pub mod media;
 pub mod memory;
 pub mod network;
 pub mod notes;
+pub mod spotify;
 pub mod temperature;
 mod timer;
 pub mod timers;
@@ -63,6 +67,9 @@ pub fn register_builtin(registry: &mut WidgetRegistry) -> Result<(), RegistryErr
     registry.register(timers::COUNTDOWN_FACTORY)?;
     registry.register(goals::FACTORY)?;
     registry.register(wifi::FACTORY)?;
+    registry.register(gmail::FACTORY)?;
+    registry.register(events::FACTORY)?;
+    registry.register(spotify::FACTORY)?;
     Ok(())
 }
 
@@ -244,7 +251,7 @@ mod tests {
         for spec in default_layout() {
             assert!(r.create(&spec.kind, &spec.config).is_ok(), "{}", spec.kind);
         }
-        assert_eq!(r.catalog().len(), 29);
+        assert_eq!(r.catalog().len(), 32);
     }
 
     #[test]

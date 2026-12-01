@@ -24,7 +24,7 @@ pub use registry::{WidgetFactory, WidgetRegistry};
 pub use settings::{AppSettings, Backdrop, DockEdge, ThemeMode};
 pub use theme::{Rgba, Theme};
 pub use widget::{
-    ActionOutcome, CalendarDay, CalendarView, ControlButton, ControlsView, ConfigError, ConfigField, ConfigFieldKind, Health,
+    AccountAction, ActionOutcome, CalendarDay, CalendarView, ControlButton, ControlsView, ConfigError, ConfigField, ConfigFieldKind, Health,
     ListItem, ListView, Notification, TextView, UpdateContext, UpdateTrigger, Widget, WidgetAction, WidgetBody,
     WidgetCategory, WidgetDescriptor, WidgetSize, WidgetView,
 };

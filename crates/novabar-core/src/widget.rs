@@ -188,6 +188,8 @@ pub struct ListView {
     pub placeholder: String,
     /// When false the UI hides the add-item input (e.g. list is full).
     pub can_add: bool,
+    /// Display-only rows (no checkboxes, toggling or removing), e.g. calendar events.
+    pub readonly: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -196,6 +198,8 @@ pub struct ListItem {
     pub id: i32,
     pub text: String,
     pub done: bool,
+    /// Short leading label, e.g. an event's time (read-only lists).
+    pub secondary: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -228,6 +232,14 @@ pub struct Notification {
     pub body: String,
 }
 
+/// Ask the application to connect or disconnect an OAuth account (the
+/// widget names the account; the app runs the browser sign-in).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AccountAction {
+    Connect(&'static str),
+    Disconnect(&'static str),
+}
+
 /// What an action changed, so the host knows what to persist or execute.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ActionOutcome {
@@ -239,16 +251,22 @@ pub struct ActionOutcome {
     pub state: bool,
     /// A system change to execute (widgets never do I/O themselves).
     pub command: Option<crate::metrics::SystemCommand>,
+    /// An account sign-in/sign-out for the app to perform.
+    pub account: Option<AccountAction>,
 }
 
 impl ActionOutcome {
-    pub const NONE: Self = Self { view: false, config: false, state: false, command: None };
-    pub const VIEW: Self = Self { view: true, config: false, state: false, command: None };
-    pub const CONFIG: Self = Self { view: true, config: true, state: false, command: None };
-    pub const STATE: Self = Self { view: true, config: false, state: true, command: None };
+    pub const NONE: Self = Self { view: false, config: false, state: false, command: None, account: None };
+    pub const VIEW: Self = Self { view: true, ..Self::NONE };
+    pub const CONFIG: Self = Self { view: true, config: true, ..Self::NONE };
+    pub const STATE: Self = Self { view: true, state: true, ..Self::NONE };
 
     pub const fn command(c: crate::metrics::SystemCommand) -> Self {
-        Self { view: false, config: false, state: false, command: Some(c) }
+        Self { command: Some(c), ..Self::NONE }
+    }
+
+    pub const fn account(a: AccountAction) -> Self {
+        Self { account: Some(a), ..Self::NONE }
     }
 }
 
@@ -272,6 +290,9 @@ pub enum ConfigFieldKind {
     /// A credential stored in the OS vault under the field's `key` (shared by
     /// every widget that names the same key). Never part of the config JSON.
     Secret { hint: &'static str },
+    /// An OAuth account stored in the OS vault under the field's `key`;
+    /// the gallery shows its status with Connect / Disconnect.
+    Account { hint: &'static str },
 }
 
 /// Data available to a widget during [`Widget::update`].

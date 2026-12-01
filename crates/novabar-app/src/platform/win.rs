@@ -83,6 +83,10 @@ pub fn open_folder(path: &std::path::Path) -> std::io::Result<()> {
     nw::open_folder(path)
 }
 
+pub fn open_url(url: &str) -> std::io::Result<()> {
+    nw::open_url(url)
+}
+
 pub const IS_WINDOWS: bool = true;
 
 /// Credentials live in Windows Credential Manager (DPAPI-protected, per user).

@@ -72,7 +72,7 @@ impl Widget for Brightness {
                         buttons: vec![
                             ControlButton {
                                 id: "down".into(),
-                                icon: format!("{SUN} M3 12h4"),
+                                icon: SUN.into(),
                                 label: "Dimmer".into(),
                                 enabled: b.writable && b.percent > 1,
                                 primary: false,

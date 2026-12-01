@@ -799,6 +799,15 @@ impl Controller {
             with_controller(move |c| c.save_secret(&name, &value));
         });
         g.on_remove_secret(|name| with_controller(move |c| c.remove_secret(name.as_ref())));
+        g.on_account(|name, connect| {
+            let Some(spec) = novabar_integrations::oauth::spec(name.as_str()) else { return };
+            let action = if connect {
+                novabar_core::AccountAction::Connect(spec.account)
+            } else {
+                novabar_core::AccountAction::Disconnect(spec.account)
+            };
+            with_controller(move |c| c.send(Command::Account(action)));
+        });
         g.window().on_close_requested(|| {
             with_controller(|c| c.send(Command::GalleryOpen(false)));
             slint::CloseRequestResponse::HideWindow
