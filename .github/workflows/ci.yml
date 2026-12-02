@@ -21,6 +21,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libfontconfig-dev pkg-config mingw-w64 msitools wixl xvfb libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2 libgl1 libegl1
+      - name: Website pages are generated from tools/site/build.py
+        run: python3 tools/site/build.py --check
       - name: Clippy (Linux + Windows targets)
         run: |
           cargo clippy --workspace --all-targets -- -D warnings

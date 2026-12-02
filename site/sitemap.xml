@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://davlatfarruxov.github.io/novabar/</loc>
-    <lastmod>2026-12-01</lastmod>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://davlatfarruxov.github.io/novabar/"/>
+    <xhtml:link rel="alternate" hreflang="uz" href="https://davlatfarruxov.github.io/novabar/uz/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://davlatfarruxov.github.io/novabar/ru/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://davlatfarruxov.github.io/novabar/"/>
+    <image:image><image:loc>https://davlatfarruxov.github.io/novabar/assets/hero.webp</image:loc></image:image>
+    <image:image><image:loc>https://davlatfarruxov.github.io/novabar/assets/gallery.webp</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://davlatfarruxov.github.io/novabar/uz/</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://davlatfarruxov.github.io/novabar/"/>
+    <xhtml:link rel="alternate" hreflang="uz" href="https://davlatfarruxov.github.io/novabar/uz/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://davlatfarruxov.github.io/novabar/ru/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://davlatfarruxov.github.io/novabar/"/>
+    <image:image><image:loc>https://davlatfarruxov.github.io/novabar/assets/hero.webp</image:loc></image:image>
+    <image:image><image:loc>https://davlatfarruxov.github.io/novabar/assets/gallery.webp</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://davlatfarruxov.github.io/novabar/ru/</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://davlatfarruxov.github.io/novabar/"/>
+    <xhtml:link rel="alternate" hreflang="uz" href="https://davlatfarruxov.github.io/novabar/uz/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://davlatfarruxov.github.io/novabar/ru/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://davlatfarruxov.github.io/novabar/"/>
     <image:image><image:loc>https://davlatfarruxov.github.io/novabar/assets/hero.webp</image:loc></image:image>
     <image:image><image:loc>https://davlatfarruxov.github.io/novabar/assets/gallery.webp</image:loc></image:image>
   </url>
