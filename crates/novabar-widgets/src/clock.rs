@@ -72,7 +72,7 @@ impl Widget for Clock {
             compact: time.clone(),
             title: "Clock".into(),
             value: time,
-            detail: t.format("%A, %-d %B").to_string(),
+            detail: novabar_core::format::long_date(t),
             progress: Some(minutes as f32 / (24.0 * 60.0)),
             health: Health::Normal,
             history: Vec::new(),

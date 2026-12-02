@@ -83,16 +83,16 @@ impl Widget for Uptime {
         let down: Vec<_> = d.results.iter().filter(|r| !r.up).collect();
         let latencies: Vec<u64> = d.results.iter().filter_map(|r| r.latency_ms).collect();
         let detail = match down.first() {
-            Some(r) => format!("{}: {}", r.label, r.error.as_deref().unwrap_or("down")),
+            Some(r) => format!("{}: {}", r.label, novabar_core::i18n::tr_str(r.error.as_deref().unwrap_or("down"))),
             None if !latencies.is_empty() => {
-                format!("avg {} ms", latencies.iter().sum::<u64>() / latencies.len() as u64)
+                novabar_core::t!("avg {} ms", latencies.iter().sum::<u64>() / latencies.len() as u64)
             }
             None => String::new(),
         };
         WidgetView {
-            compact: format!("{up}/{total} up"),
+            compact: novabar_core::t!("{}/{} up", up, total),
             title: "Uptime".into(),
-            value: if down.is_empty() { "All up".into() } else { format!("{} down", down.len()) },
+            value: if down.is_empty() { novabar_core::t!("All up").into() } else { novabar_core::t!("{} down", down.len()) },
             detail: format!("{detail}{}", self.remote.stale_note()),
             progress: None,
             health: if down.is_empty() { Health::Normal } else { Health::Critical },

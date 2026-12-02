@@ -62,7 +62,7 @@ impl Widget for Gmail {
             return connect_view("Gmail", "Google", self.remote.error.as_ref());
         }
         let Some(d) = &self.remote.data else { return self.remote.placeholder("Gmail", "Checking your inbox…") };
-        let detail = format!("{} unread{}", d.unread, self.remote.stale_note());
+        let detail = format!("{}{}", novabar_core::t!("{} unread", d.unread), self.remote.stale_note());
         let body = if self.config.show_messages {
             WidgetBody::List(ListView {
                 items: d

@@ -158,8 +158,8 @@ impl<T: serde::de::DeserializeOwned> Remote<T> {
     /// " · offline" style suffix when showing stale data.
     pub fn stale_note(&self) -> &'static str {
         match (&self.data, &self.error) {
-            (Some(_), Some(novabar_core::DataError::RateLimited { .. })) => " · rate limited",
-            (Some(_), Some(_)) => " · offline",
+            (Some(_), Some(novabar_core::DataError::RateLimited { .. })) => novabar_core::t!(" · rate limited"),
+            (Some(_), Some(_)) => novabar_core::t!(" · offline"),
             _ => "",
         }
     }

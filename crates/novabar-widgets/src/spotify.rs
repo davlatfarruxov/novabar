@@ -101,7 +101,7 @@ impl Widget for Spotify {
             enabled: busy,
             primary,
         };
-        let device = d.device.as_deref().map(|n| format!("On {n}")).unwrap_or_default();
+        let device = d.device.as_deref().map(|n| novabar_core::t!("On {}", n)).unwrap_or_default();
         WidgetView {
             compact: if t.is_playing { t.title.clone() } else { "Paused".into() },
             title: "Spotify".into(),

@@ -1,0 +1,1405 @@
+# NovaBar interface — Russian.
+# Keys are the English strings; {} are placeholders filled in order.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid " · H {}° L {}°"
+msgstr " · Макс {}° Мин {}°"
+
+msgid " · offline"
+msgstr " · офлайн"
+
+msgid " · rate limited"
+msgstr " · лимит запросов"
+
+msgid "1 {} in {} · ECB {}"
+msgstr "1 {} в {} · ЕЦБ {}"
+
+msgid "A plugin is a folder with plugin.json and widget.wasm. Plugins run sandboxed: no files, no network except hosts they list, and capped CPU time and memory. Restart NovaBar after adding or removing one."
+msgstr "Плагин — это папка с plugin.json и widget.wasm. Плагины работают в изоляции: без доступа к файлам, сеть — только к указанным сайтам, время CPU и память ограничены. После добавления или удаления перезапустите NovaBar."
+
+msgid "A scratchpad that saves as you type. Stored only on this PC."
+msgstr "Черновик, который сохраняется по мере ввода. Хранится только на этом ПК."
+
+msgid "A short checklist. Press Enter to add, click to tick off."
+msgstr "Короткий список дел. Enter — добавить, клик — отметить."
+
+msgid "A timer that notifies you when it reaches zero. +1 min while it runs."
+msgstr "Таймер, который сообщит, когда дойдёт до нуля. +1 мин во время работы."
+
+msgid "About"
+msgstr "О программе"
+
+msgid "Add"
+msgstr "Добавить"
+
+msgid "Add a daily goal…"
+msgstr "Добавить цель на день…"
+
+msgid "Add a minute"
+msgstr "Добавить минуту"
+
+msgid "Add a task…"
+msgstr "Добавить задачу…"
+
+msgid "Add another"
+msgstr "Добавить ещё"
+
+msgid "Add URLs in Customize"
+msgstr "Добавьте URL в настройках"
+
+msgid "Add widgets"
+msgstr "Добавить виджеты"
+
+msgid "Add your key in Customize"
+msgstr "Добавьте ключ в настройках"
+
+msgid "Add your OAuth client in Customize first"
+msgstr "Сначала добавьте OAuth-клиент в настройках"
+
+msgid "add your {} in Customize first"
+msgstr "сначала добавьте {} в настройках"
+
+msgid "Admin API key"
+msgstr "Admin API-ключ"
+
+msgid "Admin key"
+msgstr "Admin-ключ"
+
+msgid "AI"
+msgstr "ИИ"
+
+msgid "All"
+msgstr "Все"
+
+msgid "All done"
+msgstr "Всё сделано"
+
+msgid "All up"
+msgstr "Все работают"
+
+msgid "Appearance"
+msgstr "Внешний вид"
+
+msgid "April"
+msgstr "Апрель"
+
+msgid "as of {}"
+msgstr "на {}"
+
+msgid "August"
+msgstr "Август"
+
+msgid "Available"
+msgstr "Доступно"
+
+msgid "avg {} ms"
+msgstr "в среднем {} мс"
+
+msgid "B"
+msgstr "Б"
+
+msgid "Battery"
+msgstr "Батарея"
+
+msgid "battery widget takes no options"
+msgstr "у виджета батареи нет настроек"
+
+msgid "Behaviour"
+msgstr "Поведение"
+
+msgid "Bottom"
+msgstr "Снизу"
+
+msgid "Branch, changed files and ahead/behind for a local repository (uses your installed git; read-only)."
+msgstr "Ветка, изменённые файлы и опережение/отставание локального репозитория (через установленный git; только чтение)."
+
+msgid "Break"
+msgstr "Перерыв"
+
+msgid "Break over"
+msgstr "Перерыв окончен"
+
+msgid "Brighter"
+msgstr "Ярче"
+
+msgid "Brightness"
+msgstr "Яркость"
+
+msgid "budget must be 0-1,000,000"
+msgstr "бюджет должен быть от 0 до 1 000 000"
+
+msgid "Built-in display"
+msgstr "Встроенный экран"
+
+msgid "Calendar"
+msgstr "Календарь"
+
+msgid "Calendar Events"
+msgstr "События календаря"
+
+msgid "Cancelled"
+msgstr "Отменено"
+
+msgid "Charge level and power source. Shows n/a on desktops without a battery."
+msgstr "Уровень заряда и источник питания. На ПК без батареи — n/a."
+
+msgid "Charging"
+msgstr "Заряжается"
+
+msgid "Check for updates"
+msgstr "Проверить обновления"
+
+msgid "Check for updates (not available in this build)"
+msgstr "Проверять обновления (недоступно в этой сборке)"
+
+msgid "Check for updates (signed, daily; applies after restart)"
+msgstr "Проверять обновления (подписанные, ежедневно; после перезапуска)"
+
+msgid "Checking notifications…"
+msgstr "Проверяем уведомления…"
+
+msgid "Checking Spotify…"
+msgstr "Проверяем Spotify…"
+
+msgid "Checking workflow runs…"
+msgstr "Проверяем запуски workflow…"
+
+msgid "Checking your inbox…"
+msgstr "Проверяем почту…"
+
+msgid "Checking…"
+msgstr "Проверяем…"
+
+msgid "Checks up to 6 URLs — websites, APIs or http://localhost dev servers — and shows status and response time."
+msgstr "Проверяет до 6 URL — сайты, API или локальные серверы http://localhost — и показывает статус и время ответа."
+
+msgid "Choose a repository folder in Customize"
+msgstr "Выберите папку репозитория в настройках"
+
+msgid "City"
+msgstr "Город"
+
+msgid "Clear"
+msgstr "Ясно"
+
+msgid "Click to pin / unpin"
+msgstr "Нажмите, чтобы закрепить / открепить"
+
+msgid "Clock"
+msgstr "Часы"
+
+msgid "Collapse"
+msgstr "Свернуть"
+
+msgid "Connect"
+msgstr "Подключить"
+
+msgid "Connect {}"
+msgstr "Подключить {}"
+
+msgid "Connected"
+msgstr "Подключено"
+
+msgid "Connected wireless network and signal quality."
+msgstr "Подключённая беспроводная сеть и качество сигнала."
+
+msgid "Connected · {}"
+msgstr "Подключено · {}"
+
+msgid "Connecting…"
+msgstr "Подключение…"
+
+msgid "could not open the browser: {}"
+msgstr "не удалось открыть браузер: {}"
+
+msgid "Could not remove: {}"
+msgstr "Не удалось удалить: {}"
+
+msgid "could not save the sign-in: {}"
+msgstr "не удалось сохранить вход: {}"
+
+msgid "Could not save to {}: {}"
+msgstr "Не удалось сохранить в {}: {}"
+
+msgid "Countdown"
+msgstr "Таймер"
+
+msgid "CPU temp"
+msgstr "Темп. CPU"
+
+msgid "CPU Temperature"
+msgstr "Температура CPU"
+
+msgid "CPU Usage"
+msgstr "Загрузка CPU"
+
+msgid "Create theme from current"
+msgstr "Создать тему из текущей"
+
+msgid "Currency"
+msgstr "Валюта"
+
+msgid "Current conditions and today's high/low for a city. Weather data by Open-Meteo.com (CC BY 4.0)."
+msgstr "Текущая погода и сегодняшний максимум/минимум для города. Данные Open-Meteo.com (CC BY 4.0)."
+
+msgid "Custom themes"
+msgstr "Свои темы"
+
+msgid "Customize widgets"
+msgstr "Настроить виджеты"
+
+msgid "Customize widgets…"
+msgstr "Настроить виджеты…"
+
+msgid "Daily Goals"
+msgstr "Цели на день"
+
+msgid "Daily goals"
+msgstr "Цели на день"
+
+msgid "daily goals take no options"
+msgstr "у целей на день нет настроек"
+
+msgid "Dark"
+msgstr "Тёмная"
+
+msgid "Data: {}"
+msgstr "Данные: {}"
+
+msgid "days must be 1-14 and events 1-10"
+msgstr "дней должно быть 1–14, событий 1–10"
+
+msgid "December"
+msgstr "Декабрь"
+
+msgid "Decrease"
+msgstr "Уменьшить"
+
+msgid "Default output"
+msgstr "Устройство по умолчанию"
+
+msgid "Deployment"
+msgstr "Деплой"
+
+msgid "Deployment Status"
+msgstr "Статус деплоя"
+
+msgid "Deploys"
+msgstr "Деплои"
+
+msgid "detached HEAD"
+msgstr "detached HEAD"
+
+msgid "Developer"
+msgstr "Разработка"
+
+msgid "Dimmer"
+msgstr "Темнее"
+
+msgid "Disconnect"
+msgstr "Отключить"
+
+msgid "Disk"
+msgstr "Диск"
+
+msgid "Disk Usage"
+msgstr "Диск"
+
+msgid "Disk {}"
+msgstr "Диск {}"
+
+msgid "Distance from screen edge (px)"
+msgstr "Отступ от края экрана (px)"
+
+msgid "Dock at bottom"
+msgstr "Панель снизу"
+
+msgid "Dock at top"
+msgstr "Панель сверху"
+
+msgid "Done"
+msgstr "Готово"
+
+msgid "Drag cards in the dock to reorder, or use the arrows here."
+msgstr "Перетаскивайте карточки на панели или используйте стрелки здесь."
+
+msgid "Drizzle"
+msgstr "Морось"
+
+msgid "durations must be 1-180 min, rounds 1-12"
+msgstr "длительность 1–180 мин, раундов 1–12"
+
+msgid "Empty"
+msgstr "Пусто"
+
+msgid "Events"
+msgstr "События"
+
+msgid "Excellent"
+msgstr "Отличный"
+
+msgid "Exchange rate between two currencies. European Central Bank reference rates (updated each working day) via Frankfurter."
+msgstr "Курс между двумя валютами. Справочные курсы ЕЦБ (обновляются каждый рабочий день) через Frankfurter."
+
+msgid "Expand"
+msgstr "Развернуть"
+
+msgid "Expand / collapse"
+msgstr "Развернуть / свернуть"
+
+msgid "Expand when the pointer rests on the dock"
+msgstr "Раскрывать при наведении курсора"
+
+msgid "External monitor"
+msgstr "Внешний монитор"
+
+msgid "Failed"
+msgstr "Ошибка"
+
+msgid "Fair"
+msgstr "Средний"
+
+msgid "February"
+msgstr "Февраль"
+
+msgid "Fetching forecast…"
+msgstr "Загружаем прогноз…"
+
+msgid "Fetching rate…"
+msgstr "Загружаем курс…"
+
+msgid "Finish or close the other sign-in in your browser."
+msgstr "Завершите или закройте другой вход в браузере."
+
+msgid "Focus"
+msgstr "Фокус"
+
+msgid "Focus session done"
+msgstr "Сессия фокуса завершена"
+
+msgid "Focus sessions with short and long breaks, and a notification at each change."
+msgstr "Сессии фокуса с короткими и длинными перерывами и уведомлением при смене."
+
+msgid "Focus · {} of {}"
+msgstr "Фокус · {} из {}"
+
+msgid "Fog"
+msgstr "Туман"
+
+msgid "Fr"
+msgstr "Пт"
+
+msgid "Free"
+msgstr "Свободно"
+
+msgid "Free space on the system drive and live read/write activity."
+msgstr "Свободное место на системном диске и текущая активность чтения/записи."
+
+msgid "Freezing drizzle"
+msgstr "Ледяная морось"
+
+msgid "Freezing rain"
+msgstr "Ледяной дождь"
+
+msgid "Fri"
+msgstr "Пт"
+
+msgid "Friday"
+msgstr "Пятница"
+
+msgid "Fullscreen hiding, sign-in launch and updates are Windows features."
+msgstr "Скрытие в полноэкранном режиме, автозапуск и обновления доступны только в Windows."
+
+msgid "GB"
+msgstr "ГБ"
+
+msgid "Git Repository"
+msgstr "Git-репозиторий"
+
+msgid "GitHub Activity"
+msgstr "Активность GitHub"
+
+msgid "GitHub token"
+msgstr "Токен GitHub"
+
+msgid "GitHub widget has no options besides its token"
+msgstr "У виджета GitHub нет настроек, кроме токена"
+
+msgid "Glass"
+msgstr "Стекло"
+
+msgid "Goals"
+msgstr "Цели"
+
+msgid "Good"
+msgstr "Хороший"
+
+msgid "Google OAuth client ID"
+msgstr "Google OAuth client ID"
+
+msgid "Google OAuth client secret"
+msgstr "Google OAuth client secret"
+
+msgid "GPU temp"
+msgstr "Темп. GPU"
+
+msgid "GPU Temperature"
+msgstr "Температура GPU"
+
+msgid "GPU Usage"
+msgstr "Загрузка GPU"
+
+msgid "Graphics core temperature (NVIDIA via NVML; AMD on Linux)."
+msgstr "Температура графического ядра (NVIDIA через NVML; AMD в Linux)."
+
+msgid "Graphics load (busiest engine) and video memory in use."
+msgstr "Нагрузка на графику (самый загруженный движок) и занятая видеопамять."
+
+msgid "Hidden"
+msgstr "Скрыт"
+
+msgid "Hide dock"
+msgstr "Скрыть панель"
+
+msgid "Hide from dock"
+msgstr "Скрыть с панели"
+
+msgid "Hide while a fullscreen app is focused"
+msgstr "Скрывать при полноэкранном приложении"
+
+msgid "How the dock looks and behaves."
+msgstr "Как выглядит и ведёт себя панель."
+
+msgid "Idle"
+msgstr "Простой"
+
+msgid "in dock"
+msgstr "на панели"
+
+msgid "in dock ×{}"
+msgstr "на панели ×{}"
+
+msgid "in progress"
+msgstr "идёт"
+
+msgid "In your dock"
+msgstr "На панели"
+
+msgid "Inbox zero"
+msgstr "Входящие пусты"
+
+msgid "Increase"
+msgstr "Увеличить"
+
+msgid "Install update and restart"
+msgstr "Установить обновление и перезапустить"
+
+msgid "Insufficient balance"
+msgstr "Недостаточно средств"
+
+msgid "Internet"
+msgstr "Интернет"
+
+msgid "interval must be 15-3600 seconds"
+msgstr "интервал должен быть 15–3600 секунд"
+
+msgid "invalid branch name"
+msgstr "неверное имя ветки"
+
+msgid "invalid folder path"
+msgstr "неверный путь к папке"
+
+msgid "January"
+msgstr "Январь"
+
+msgid "July"
+msgstr "Июль"
+
+msgid "June"
+msgstr "Июнь"
+
+msgid "just now"
+msgstr "только что"
+
+msgid "KB"
+msgstr "КБ"
+
+msgid "Key rejected — check it in Customize"
+msgstr "Ключ отклонён — проверьте его в настройках"
+
+msgid "Key?"
+msgstr "Ключ?"
+
+msgid "Keyboard shortcuts"
+msgstr "Горячие клавиши"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Latest GitHub Actions run for a repository and branch. Public repos work without a token."
+msgstr "Последний запуск GitHub Actions для репозитория и ветки. Публичные репозитории работают без токена."
+
+msgid "Launch at sign-in"
+msgstr "Запускать при входе в систему"
+
+msgid "Light"
+msgstr "Светлая"
+
+msgid "List is full"
+msgstr "Список заполнен"
+
+msgid "Live download and upload throughput across all adapters."
+msgstr "Текущая скорость загрузки и отдачи по всем адаптерам."
+
+msgid "Loading balance…"
+msgstr "Загружаем баланс…"
+
+msgid "Loading usage…"
+msgstr "Загружаем расходы…"
+
+msgid "Loading your calendar…"
+msgstr "Загружаем календарь…"
+
+msgid "Local time and date, with progress through the day."
+msgstr "Местное время и дата с прогрессом дня."
+
+msgid "location is too long"
+msgstr "слишком длинное название места"
+
+msgid "Long break"
+msgstr "Длинный перерыв"
+
+msgid "March"
+msgstr "Март"
+
+msgid "Material"
+msgstr "Материал"
+
+msgid "Material: NovaBar glass"
+msgstr "Материал: стекло NovaBar"
+
+msgid "Material: Windows acrylic"
+msgstr "Материал: Windows Acrylic"
+
+msgid "Material: Windows mica"
+msgstr "Материал: Windows Mica"
+
+msgid "May"
+msgstr "Май"
+
+msgid "MB"
+msgstr "МБ"
+
+msgid "Measuring…"
+msgstr "Измеряем…"
+
+msgid "Media"
+msgstr "Медиа"
+
+msgid "Media controls need Windows 10 or later"
+msgstr "Для управления медиа нужна Windows 10 или новее"
+
+msgid "Memory"
+msgstr "Память"
+
+msgid "minutes must be 1-600"
+msgstr "минут должно быть 1–600"
+
+msgid "Mo"
+msgstr "Пн"
+
+msgid "Mon"
+msgstr "Пн"
+
+msgid "Monday"
+msgstr "Понедельник"
+
+msgid "Month at a glance with today highlighted. Click the title to jump back to today."
+msgstr "Месяц целиком, сегодняшний день выделен. Нажмите на заголовок, чтобы вернуться к сегодня."
+
+msgid "Month-to-date Claude API cost and tokens for your organization (Usage & Cost Analytics API). Needs an Admin API key; data can lag up to a few hours."
+msgstr "Расходы и токены Claude API вашей организации с начала месяца (Usage & Cost Analytics API). Нужен Admin API-ключ; данные могут отставать на несколько часов."
+
+msgid "Month-to-date OpenAI API cost for your organization (Costs API). Needs an Admin key."
+msgstr "Расходы OpenAI API вашей организации с начала месяца (Costs API). Нужен Admin-ключ."
+
+msgid "Mostly clear"
+msgstr "Преимущественно ясно"
+
+msgid "Move left"
+msgstr "Сдвинуть влево"
+
+msgid "Move right"
+msgstr "Сдвинуть вправо"
+
+msgid "Move to next display"
+msgstr "Переместить на следующий экран"
+
+msgid "Mute"
+msgstr "Выключить звук"
+
+msgid "Muted"
+msgstr "Без звука"
+
+msgid "Needs action"
+msgstr "Требует действия"
+
+msgid "Network"
+msgstr "Сеть"
+
+msgid "Network Speed"
+msgstr "Скорость сети"
+
+msgid "network widget takes no options"
+msgstr "у виджета сети нет настроек"
+
+msgid "Next"
+msgstr "Следующий"
+
+msgid "next in {} h {} min"
+msgstr "следующее через {} ч {} мин"
+
+msgid "next in {} min"
+msgstr "следующее через {} мин"
+
+msgid "Next month"
+msgstr "Следующий месяц"
+
+msgid "No adapters reported"
+msgstr "Адаптеры не найдены"
+
+msgid "No audio device found"
+msgstr "Аудиоустройство не найдено"
+
+msgid "No balance reported"
+msgstr "Нет данных о балансе"
+
+msgid "No battery in this PC"
+msgstr "В этом ПК нет батареи"
+
+msgid "No disk information"
+msgstr "Нет данных о диске"
+
+msgid "No events in the next {} days"
+msgstr "Нет событий на ближайшие {} дн."
+
+msgid "No GPU counters"
+msgstr "Нет счётчиков GPU"
+
+msgid "No GPU sensor"
+msgstr "Нет датчика GPU"
+
+msgid "no options besides the API key"
+msgstr "нет настроек, кроме API-ключа"
+
+msgid "No other settings"
+msgstr "Других настроек нет"
+
+msgid "no reviews requested"
+msgstr "ревью не запрошено"
+
+msgid "No sensor access"
+msgstr "Нет доступа к датчику"
+
+msgid "No telemetry. Integrations contact only the services you add."
+msgstr "Без телеметрии. Интеграции обращаются только к добавленным вами сервисам."
+
+msgid "No Wi-Fi adapter"
+msgstr "Нет Wi-Fi адаптера"
+
+msgid "No widgets match “{}”."
+msgstr "Нет виджетов по запросу «{}»."
+
+msgid "Normal"
+msgstr "Норма"
+
+msgid "Not available"
+msgstr "Недоступно"
+
+msgid "Not connected"
+msgstr "Не подключено"
+
+msgid "Not exposed on this device"
+msgstr "Недоступно на этом устройстве"
+
+msgid "Not saved: {}"
+msgstr "Не сохранено: {}"
+
+msgid "Not set"
+msgstr "Не задан"
+
+msgid "Note"
+msgstr "Заметка"
+
+msgid "Notes"
+msgstr "Заметки"
+
+msgid "notes widget takes no options"
+msgstr "у виджета заметок нет настроек"
+
+msgid "nothing else today"
+msgstr "сегодня больше ничего"
+
+msgid "Nothing playing"
+msgstr "Ничего не играет"
+
+msgid "Nothing yet"
+msgstr "Пока пусто"
+
+msgid "NovaBar no longer has access to this account."
+msgstr "У NovaBar больше нет доступа к этому аккаунту."
+
+msgid "NovaBar · Customize"
+msgstr "NovaBar · Настройка"
+
+msgid "November"
+msgstr "Ноябрь"
+
+msgid "Now"
+msgstr "Сейчас"
+
+msgid "Now Playing"
+msgstr "Сейчас играет"
+
+msgid "Now playing"
+msgstr "Сейчас играет"
+
+msgid "Now playing on any of your Spotify devices, with play/pause and skip (control needs Spotify Premium)."
+msgstr "Что играет на любом из ваших устройств Spotify, с паузой и переключением (управление требует Spotify Premium)."
+
+msgid "now playing takes no options"
+msgstr "у виджета «Сейчас играет» нет настроек"
+
+msgid "Now · {}"
+msgstr "Сейчас · {}"
+
+msgid "October"
+msgstr "Октябрь"
+
+msgid "of April"
+msgstr "апреля"
+
+msgid "of August"
+msgstr "августа"
+
+msgid "of December"
+msgstr "декабря"
+
+msgid "of February"
+msgstr "февраля"
+
+msgid "of January"
+msgstr "января"
+
+msgid "of July"
+msgstr "июля"
+
+msgid "of June"
+msgstr "июня"
+
+msgid "of March"
+msgstr "марта"
+
+msgid "of May"
+msgstr "мая"
+
+msgid "of November"
+msgstr "ноября"
+
+msgid "of October"
+msgstr "октября"
+
+msgid "of September"
+msgstr "сентября"
+
+msgid "of {}"
+msgstr "из {}"
+
+msgid "of {} · {}"
+msgstr "из {} · {}"
+
+msgid "Offline"
+msgstr "Офлайн"
+
+msgid "Offline: {}"
+msgstr "Офлайн: {}"
+
+msgid "On battery"
+msgstr "От батареи"
+
+msgid "On {}"
+msgstr "На {}"
+
+msgid "Open plugins folder"
+msgstr "Открыть папку плагинов"
+
+msgid "Open themes folder"
+msgstr "Открыть папку тем"
+
+msgid "Overcast"
+msgstr "Пасмурно"
+
+msgid "Partly cloudy"
+msgstr "Переменная облачность"
+
+msgid "Passed"
+msgstr "Успешно"
+
+msgid "Paste a new key to replace"
+msgstr "Вставьте новый ключ для замены"
+
+msgid "Pause"
+msgstr "Пауза"
+
+msgid "Paused"
+msgstr "На паузе"
+
+msgid "Paused · {}"
+msgstr "На паузе · {}"
+
+msgid "Physical memory in use versus installed."
+msgstr "Занятая и установленная оперативная память."
+
+msgid "Pick widgets for your dock. Previews show live data."
+msgstr "Выберите виджеты для панели. Превью показывают живые данные."
+
+msgid "Play"
+msgstr "Играть"
+
+msgid "Playing"
+msgstr "Играет"
+
+msgid "Playing in {}"
+msgstr "Играет в {}"
+
+msgid "Plugged in"
+msgstr "От сети"
+
+msgid "Plugins"
+msgstr "Плагины"
+
+msgid "port {} is in use — close the other sign-in or app using it"
+msgstr "порт {} занят — закройте другой вход или использующее его приложение"
+
+msgid "Position"
+msgstr "Положение"
+
+msgid "Previous"
+msgstr "Предыдущий"
+
+msgid "Previous month"
+msgstr "Предыдущий месяц"
+
+msgid "Processor package temperature, where the firmware exposes it."
+msgstr "Температура процессора, если её отдаёт прошивка."
+
+msgid "Productivity"
+msgstr "Продуктивность"
+
+msgid "Queued"
+msgstr "В очереди"
+
+msgid "Quit NovaBar"
+msgstr "Выйти из NovaBar"
+
+msgid "Rain"
+msgstr "Дождь"
+
+msgid "RAM Usage"
+msgstr "Оперативная память"
+
+msgid "Rate limited — retrying later"
+msgstr "Лимит запросов — повторим позже"
+
+msgid "Read-only (no permission to change)"
+msgstr "Только чтение (нет прав на изменение)"
+
+msgid "Reading repository…"
+msgstr "Читаем репозиторий…"
+
+msgid "Ready"
+msgstr "Готов"
+
+msgid "Reconnect to continue"
+msgstr "Подключитесь снова, чтобы продолжить"
+
+msgid "Remaining DeepSeek API balance. Needs an API key."
+msgstr "Остаток баланса DeepSeek API. Нужен API-ключ."
+
+msgid "Remove"
+msgstr "Удалить"
+
+msgid "Remove from dock"
+msgstr "Убрать с панели"
+
+msgid "Remove task"
+msgstr "Удалить задачу"
+
+msgid "Repository folder"
+msgstr "Папка репозитория"
+
+msgid "repository must look like owner/name"
+msgstr "репозиторий должен быть в виде owner/name"
+
+msgid "Reset"
+msgstr "Сброс"
+
+msgid "Running"
+msgstr "Идёт"
+
+msgid "Running warm"
+msgstr "Тёплый"
+
+msgid "Sa"
+msgstr "Сб"
+
+msgid "Sat"
+msgstr "Сб"
+
+msgid "Saturday"
+msgstr "Суббота"
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Saved in {}"
+msgstr "Сохранено в {}"
+
+msgid "Saved in {}."
+msgstr "Сохранено в {}."
+
+msgid "Screen brightness for the built-in display, or an external monitor that supports DDC/CI."
+msgstr "Яркость встроенного экрана или внешнего монитора с поддержкой DDC/CI."
+
+msgid "Scroll left"
+msgstr "Прокрутить влево"
+
+msgid "Scroll right"
+msgstr "Прокрутить вправо"
+
+msgid "Search widgets"
+msgstr "Поиск виджетов"
+
+msgid "September"
+msgstr "Сентябрь"
+
+msgid "Set a city in Customize"
+msgstr "Укажите город в настройках"
+
+msgid "Set a repository in Customize"
+msgstr "Укажите репозиторий в настройках"
+
+msgid "Set up"
+msgstr "Настроить"
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Short break"
+msgstr "Короткий перерыв"
+
+msgid "Show / hide the dock"
+msgstr "Показать / скрыть панель"
+
+msgid "Show dock"
+msgstr "Показать панель"
+
+msgid "Show in dock"
+msgstr "Показать на панели"
+
+msgid "Showers"
+msgstr "Ливни"
+
+msgid "Sign in with {} in your browser"
+msgstr "Войдите через {} в браузере"
+
+msgid "Sign-in already in progress"
+msgstr "Вход уже выполняется"
+
+msgid "Sign-in expired"
+msgstr "Срок входа истёк"
+
+msgid "sign-in timed out"
+msgstr "время входа истекло"
+
+msgid "sign-in was cancelled"
+msgstr "вход отменён"
+
+msgid "Signal {}% · {}"
+msgstr "Сигнал {}% · {}"
+
+msgid "Size"
+msgstr "Размер"
+
+msgid "Skip"
+msgstr "Пропустить"
+
+msgid "Skipped"
+msgstr "Пропущено"
+
+msgid "Snow"
+msgstr "Снег"
+
+msgid "Snow grains"
+msgstr "Снежные зёрна"
+
+msgid "Snow showers"
+msgstr "Снегопад"
+
+msgid "Spotify client ID"
+msgstr "Spotify client ID"
+
+msgid "Spotify has no options besides its account"
+msgstr "У Spotify нет настроек, кроме аккаунта"
+
+msgid "Start"
+msgstr "Старт"
+
+msgid "Start music or a video in any app"
+msgstr "Включите музыку или видео в любом приложении"
+
+msgid "Start Spotify on any device"
+msgstr "Запустите Spotify на любом устройстве"
+
+msgid "Start, pause and reset. Keeps running while NovaBar is closed."
+msgstr "Старт, пауза и сброс. Продолжает идти, даже когда NovaBar закрыт."
+
+msgid "step must be 1-25%"
+msgstr "шаг должен быть 1–25%"
+
+msgid "step must be 1-50%"
+msgstr "шаг должен быть 1–50%"
+
+msgid "Stopwatch"
+msgstr "Секундомер"
+
+msgid "Su"
+msgstr "Вс"
+
+msgid "Sun"
+msgstr "Вс"
+
+msgid "Sunday"
+msgstr "Воскресенье"
+
+msgid "System"
+msgstr "Система"
+
+msgid "System volume and mute for the default speakers or headphones."
+msgstr "Громкость и отключение звука для динамиков или наушников по умолчанию."
+
+msgid "Take a {}-minute break."
+msgstr "Отдохните {} мин."
+
+msgid "TB"
+msgstr "ТБ"
+
+msgid "Th"
+msgstr "Чт"
+
+msgid "Theme"
+msgstr "Тема"
+
+msgid "Theme: dark"
+msgstr "Тема: тёмная"
+
+msgid "Theme: follow Windows"
+msgstr "Тема: как в Windows"
+
+msgid "Theme: light"
+msgstr "Тема: светлая"
+
+msgid "Themes are JSON files in your themes folder (colors as #RRGGBBAA). Create one from the current theme, edit it, then pick it above."
+msgstr "Темы — это JSON-файлы в папке тем (цвета в формате #RRGGBBAA). Создайте тему из текущей, отредактируйте и выберите выше."
+
+msgid "This display does not expose brightness control"
+msgstr "Этот экран не поддерживает управление яркостью"
+
+msgid "This month"
+msgstr "В этом месяце"
+
+msgid "thresholds must satisfy 0 <= warn <= critical <= 100"
+msgstr "пороги должны удовлетворять 0 <= предупреждение <= критично <= 100"
+
+msgid "thresholds must satisfy 30 <= warn <= critical <= 120 °C"
+msgstr "пороги должны удовлетворять 30 <= предупреждение <= критично <= 120 °C"
+
+msgid "Thu"
+msgstr "Чт"
+
+msgid "Thunderstorm"
+msgstr "Гроза"
+
+msgid "Thunderstorm, hail"
+msgstr "Гроза, град"
+
+msgid "Thursday"
+msgstr "Четверг"
+
+msgid "Time is up."
+msgstr "Время вышло."
+
+msgid "Tmrw"
+msgstr "Завтра"
+
+msgid "To-do"
+msgstr "Задачи"
+
+msgid "Today"
+msgstr "Сегодня"
+
+msgid "Top"
+msgstr "Сверху"
+
+msgid "Total processor utilisation with a short history."
+msgstr "Общая загрузка процессора с короткой историей."
+
+msgid "Tu"
+msgstr "Вт"
+
+msgid "Tue"
+msgstr "Вт"
+
+msgid "Tuesday"
+msgstr "Вторник"
+
+msgid "Type a note…"
+msgstr "Введите заметку…"
+
+msgid "Unexpected reply: {}"
+msgstr "Неожиданный ответ: {}"
+
+msgid "Unit"
+msgstr "Единицы"
+
+msgid "unit must be celsius or fahrenheit"
+msgstr "единицы должны быть celsius или fahrenheit"
+
+msgid "Unknown"
+msgstr "Неизвестно"
+
+msgid "Unknown credential"
+msgstr "Неизвестный ключ"
+
+msgid "Unknown title"
+msgstr "Без названия"
+
+msgid "Unmute"
+msgstr "Включить звук"
+
+msgid "Unread inbox count and the latest unread senders and subjects. Signs in with Google (read-only, no message bodies)."
+msgstr "Число непрочитанных писем и последние отправители и темы. Вход через Google (только чтение, без текста писем)."
+
+msgid "Unread notifications and pull requests waiting for your review. Needs a GitHub token (stored in Windows Credential Manager)."
+msgstr "Непрочитанные уведомления и pull request, ожидающие вашего ревью. Нужен токен GitHub (хранится в диспетчере учётных данных Windows)."
+
+msgid "unread · {}"
+msgstr "непрочитано · {}"
+
+msgid "Up to 10 goals"
+msgstr "До 10 целей"
+
+msgid "Up to 10 goals that reset each morning, with a streak for days you finish them all."
+msgstr "До 10 целей, которые обнуляются каждое утро, и серия дней, когда выполнены все."
+
+msgid "Uptime"
+msgstr "Доступность"
+
+msgid "Uptime Monitor"
+msgstr "Мониторинг доступности"
+
+msgid "URLs (comma-separated)"
+msgstr "URL (через запятую)"
+
+msgid "use 3-letter currency codes such as USD"
+msgstr "используйте трёхбуквенные коды валют, например USD"
+
+msgid "Use Ctrl, Alt or Win with a letter, digit, F-key or Space, e.g. Ctrl+Alt+N. Press Enter to apply."
+msgstr "Используйте Ctrl, Alt или Win с буквой, цифрой, F-клавишей или пробелом, например Ctrl+Alt+N. Нажмите Enter, чтобы применить."
+
+msgid "Very hot"
+msgstr "Очень горячо"
+
+msgid "Volume"
+msgstr "Громкость"
+
+msgid "Volume down"
+msgstr "Тише"
+
+msgid "Volume up"
+msgstr "Громче"
+
+msgid "We"
+msgstr "Ср"
+
+msgid "Weak"
+msgstr "Слабый"
+
+msgid "Weather"
+msgstr "Погода"
+
+msgid "Wed"
+msgstr "Ср"
+
+msgid "Wednesday"
+msgstr "Среда"
+
+msgid "Week starts on"
+msgstr "Неделя начинается с"
+
+msgid "What's playing in any app that reports to Windows' media controls, with play/pause and skip."
+msgstr "Что играет в любом приложении, подключённом к медиа-управлению Windows, с паузой и переключением."
+
+msgid "Wi-Fi is on but not connected"
+msgstr "Wi-Fi включён, но не подключён"
+
+msgid "Wi-Fi widget takes no options"
+msgstr "У виджета Wi-Fi нет настроек"
+
+msgid "Widget gallery"
+msgstr "Галерея виджетов"
+
+msgid "Widgets"
+msgstr "Виджеты"
+
+msgid "Windows only (not available in this preview)"
+msgstr "Только в Windows (недоступно в этой версии)"
+
+msgid "Your dock is empty. Add a widget from the gallery."
+msgstr "Панель пуста. Добавьте виджет из галереи."
+
+msgid "Your next meetings and events from Google Calendar (read-only)."
+msgstr "Ближайшие встречи и события из Google Календаря (только чтение)."
+
+msgid "{} changed"
+msgstr "изменено: {}"
+
+msgid "{} connected"
+msgstr "{} подключён"
+
+msgid "{} disconnected"
+msgstr "{} отключён"
+
+msgid "{} down"
+msgstr "не работают: {}"
+
+msgid "{} finished"
+msgstr "{} завершён"
+
+msgid "{} free"
+msgstr "{} свободно"
+
+msgid "{} is already used by another app — pick a different shortcut"
+msgstr "{} уже занято другим приложением — выберите другое сочетание"
+
+msgid "{} is already used for the other shortcut"
+msgstr "{} уже используется для другого сочетания"
+
+msgid "{} of {}"
+msgstr "{} из {}"
+
+msgid "{} open · {} done"
+msgstr "{} открыто · {} выполнено"
+
+msgid "{} sign-in failed"
+msgstr "Не удалось войти в {}"
+
+msgid "{} to do"
+msgstr "{} задач"
+
+msgid "{} tokens"
+msgstr "{} токенов"
+
+msgid "{} unread"
+msgstr "{} непрочитанных"
+
+msgid "{}, {}"
+msgstr "{}, {}"
+
+msgid "{}/s"
+msgstr "{}/с"
+
+msgid "{}/{} goals"
+msgstr "{}/{} целей"
+
+msgid "{}/{} today"
+msgstr "{}/{} сегодня"
+
+msgid "{}/{} up"
+msgstr "{}/{} работают"
+
+msgid "{}d ago"
+msgstr "{} дн. назад"
+
+msgid "{}h ago"
+msgstr "{} ч назад"
+
+msgid "{}m ago"
+msgstr "{} мин назад"
+
+msgid "{} logical core"
+msgid_plural "{} logical cores"
+msgstr[0] "{} логическое ядро"
+msgstr[1] "{} логических ядра"
+msgstr[2] "{} логических ядер"
+
+msgid "{} review requested"
+msgid_plural "{} reviews requested"
+msgstr[0] "запрошено {} ревью"
+msgstr[1] "запрошено {} ревью"
+msgstr[2] "запрошено {} ревью"
+
+msgid "{} session today"
+msgid_plural "{} sessions today"
+msgstr[0] "сегодня {} сессия"
+msgstr[1] "сегодня {} сессии"
+msgstr[2] "сегодня {} сессий"
+
+msgid "{} word"
+msgid_plural "{} words"
+msgstr[0] "{} слово"
+msgstr[1] "{} слова"
+msgstr[2] "{} слов"
+
+msgid "{} conflict"
+msgid_plural "{} conflicts"
+msgstr[0] "{} конфликт"
+msgstr[1] "{} конфликта"
+msgstr[2] "{} конфликтов"
+
+msgid " · {}-day streak"
+msgid_plural " · {}-day streak"
+msgstr[0] " · серия {} день"
+msgstr[1] " · серия {} дня"
+msgstr[2] " · серия {} дней"
+
+msgid "Back to focus for {} minute."
+msgid_plural "Back to focus for {} minutes."
+msgstr[0] "Снова фокус на {} минуту."
+msgstr[1] "Снова фокус на {} минуты."
+msgstr[2] "Снова фокус на {} минут."
+
+msgid "timed out"
+msgstr "время ожидания истекло"
+
+msgid "can't connect"
+msgstr "нет соединения"
+
+msgid "too many redirects"
+msgstr "слишком много перенаправлений"
+
+msgid "request failed"
+msgstr "запрос не выполнен"
+
+msgid "response too large"
+msgstr "ответ слишком большой"
+
+msgid "server error"
+msgstr "ошибка сервера"
+
+msgid "down"
+msgstr "не работает"

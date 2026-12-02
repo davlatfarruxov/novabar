@@ -61,8 +61,7 @@ impl Widget for Cpu {
     fn view(&self) -> WidgetView {
         let cores = match self.cores {
             0 => String::new(),
-            1 => "1 logical core".into(),
-            n => format!("{n} logical cores"),
+            n => novabar_core::tn!("{} logical core", "{} logical cores", n),
         };
         match self.usage {
             Metric::Value(v) => WidgetView {

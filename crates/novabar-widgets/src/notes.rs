@@ -62,8 +62,7 @@ impl Widget for Notes {
             value: String::new(),
             detail: match words {
                 0 => "Empty".into(),
-                1 => "1 word".into(),
-                n => format!("{n} words"),
+                n => novabar_core::tn!("{} word", "{} words", n),
             },
             progress: None,
             health: Health::Normal,

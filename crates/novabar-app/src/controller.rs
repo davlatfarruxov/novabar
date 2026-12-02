@@ -12,6 +12,7 @@ use std::time::Duration;
 use std::collections::HashMap;
 
 use novabar_core::host::InstanceInfo;
+use novabar_core::t;
 use novabar_core::{
     AppSettings, Backdrop, DockEdge, Theme, ThemeMode, WidgetAction, WidgetCategory, WidgetRegistry,
     WidgetView,
@@ -136,6 +137,8 @@ impl Controller {
             shell: None,
         };
         CONTROLLER.with(|c| *c.borrow_mut() = Some(Rc::new(RefCell::new(ctrl))));
+        // Select the UI translation now that the Slint component exists.
+        with_controller(|c| c.apply_language());
 
         CONTROLLER.with(|c| {
             if let Some(c) = c.borrow().as_ref() {
@@ -410,6 +413,25 @@ impl Controller {
         }
     }
 
+    /// Switch the interface language: Slint strings, widget views, gallery and tray.
+    fn apply_language(&mut self) {
+        let lang = self.settings.ui_language();
+        novabar_core::i18n::set_lang(lang);
+        if let Err(e) = slint::select_bundled_translation(lang.code()) {
+            tracing::warn!(lang = lang.code(), error = ?e, "translation not available");
+        }
+        self.send(Command::RefreshViews);
+        if let Some(ui) = self.ui.upgrade() {
+            self.update_hint(&ui);
+        }
+        if self.gallery.is_some() {
+            self.refresh_catalog();
+            self.refresh_settings_page();
+        }
+        self.sync_menu();
+        tracing::info!(lang = lang.code(), "interface language");
+    }
+
     fn set_edge(&mut self, edge: DockEdge) {
         self.settings.edge = edge;
         if let Some(ui) = self.ui.upgrade() {
@@ -462,7 +484,7 @@ impl Controller {
     }
 
     fn update_hint(&self, ui: &DockWindow) {
-        let hint = if platform::IS_WINDOWS { self.settings.hotkey_expand.clone() } else { "Click to pin / unpin".into() };
+        let hint = if platform::IS_WINDOWS { self.settings.hotkey_expand.clone() } else { t!("Click to pin / unpin").into() };
         ui.set_hint(hint.into());
     }
 
@@ -549,7 +571,8 @@ impl Controller {
     }
 
     fn settings_data(&self) -> novabar_ui::SettingsData {
-        let mut options: Vec<novabar_ui::slint::SharedString> = vec!["System".into(), "Dark".into(), "Light".into()];
+        let mut options: Vec<novabar_ui::slint::SharedString> =
+            vec![t!("System").into(), t!("Dark").into(), t!("Light").into()];
         options.extend(self.custom_themes.iter().map(|t| t.name.as_str().into()));
         let custom_index = self
             .settings
@@ -558,6 +581,12 @@ impl Controller {
             .and_then(|n| self.custom_themes.iter().position(|t| &t.name == n))
             .map(|i| i as i32 + 3);
         novabar_ui::SettingsData {
+            language_index: match self.settings.language.as_str() {
+                "en" => 1,
+                "uz" => 2,
+                "ru" => 3,
+                _ => 0,
+            },
             theme_options: novabar_ui::slint::ModelRc::from(std::rc::Rc::new(novabar_ui::slint::VecModel::from(options))),
             theme_index: custom_index.unwrap_or(match self.settings.theme {
                 ThemeMode::System => 0,
@@ -616,6 +645,11 @@ impl Controller {
                 _ => Backdrop::Glass,
             }),
             "edge" => self.set_edge(if i == 1 { DockEdge::Bottom } else { DockEdge::Top }),
+            "language" => {
+                self.settings.language = ["system", "en", "uz", "ru"][i.clamp(0, 3) as usize].into();
+                self.save_settings();
+                self.apply_language();
+            }
             _ => {}
         }
         self.refresh_settings_page();
@@ -666,7 +700,7 @@ impl Controller {
         };
         let other = if which == "expand" { &self.settings.hotkey_visible } else { &self.settings.hotkey_expand };
         if other.eq_ignore_ascii_case(&label) {
-            self.hotkey_status = format!("{label} is already used for the other shortcut");
+            self.hotkey_status = t!("{} is already used for the other shortcut", label);
             self.refresh_settings_page();
             return;
         }
@@ -846,24 +880,24 @@ impl Controller {
         }
         novabar_ui::set_instances(g, &data.instances, &secret_exists);
         g.set_can_add(data.can_add);
-        g.set_status(data.error.unwrap_or_default().into());
+        g.set_status(novabar_core::i18n::tr_str(&data.error.unwrap_or_default()).into());
         self.gallery_state.instances = data.instances;
         self.refresh_catalog();
     }
 
     fn save_secret(&mut self, name: &str, value: &str) {
         let status = if !novabar_integrations::valid_secret_name(name) {
-            "Unknown credential".to_owned()
+            t!("Unknown credential").to_owned()
         } else {
             match novabar_integrations::validate_secret_value(value) {
-                Err(why) => format!("Not saved: {why}"),
+                Err(why) => t!("Not saved: {}", novabar_core::i18n::tr_str(why)),
                 Ok(clean) => match platform::secret_set(name, &clean) {
                     Ok(()) => {
                         tracing::info!(credential = name, store = platform::SECRET_STORE_NAME, "credential saved");
                         self.send(Command::SecretChanged(name.to_owned()));
                         String::new()
                     }
-                    Err(e) => format!("Could not save to {}: {e}", platform::SECRET_STORE_NAME),
+                    Err(e) => t!("Could not save to {}: {}", platform::SECRET_STORE_NAME, e),
                 },
             }
         };
@@ -877,7 +911,7 @@ impl Controller {
                 self.send(Command::SecretChanged(name.to_owned()));
                 String::new()
             }
-            Err(e) => format!("Could not remove: {e}"),
+            Err(e) => t!("Could not remove: {}", e),
         };
         self.refresh_secret_status(status);
     }
@@ -1009,7 +1043,7 @@ impl Controller {
                     Hotkey::ToggleVisible => &self.settings.hotkey_visible,
                 };
                 if !ok {
-                    self.hotkey_status = format!("{text} is already used by another app — pick a different shortcut");
+                    self.hotkey_status = t!("{} is already used by another app — pick a different shortcut", text);
                 } else if self.hotkey_status.contains(text.as_str()) {
                     self.hotkey_status.clear();
                 }

@@ -273,14 +273,14 @@ component CalendarBody inherits VerticalLayout {
             icon: Glyphs.chevron-left;
             size: 18px;
             enabled: root.interactive;
-            tooltip: "Previous month";
+            tooltip: @tr("Previous month");
             clicked => { root.navigate(-1); }
         }
         IconButton {
             icon: Glyphs.chevron-right;
             size: 18px;
             enabled: root.interactive;
-            tooltip: "Next month";
+            tooltip: @tr("Next month");
             clicked => { root.navigate(1); }
         }
     }
@@ -390,14 +390,14 @@ component ListBody inherits VerticalLayout {
                     if row-ta.has-hover && root.interactive && !data.readonly: IconButton {
                         icon: Glyphs.close;
                         size: 16px;
-                        tooltip: "Remove task";
+                        tooltip: @tr("Remove task");
                         y: (parent.height - self.height) / 2;
                         clicked => { root.item-removed(item.id); }
                     }
                 }
             }
             if data.items.length == 0: Text {
-                text: data.readonly ? data.placeholder : "Nothing yet";
+                text: data.readonly ? data.placeholder : @tr("Nothing yet");
                 font-size: 11px;
                 color: Palette.text-muted;
             }
@@ -475,7 +475,7 @@ component TextBody inherits VerticalLayout {
                 font-size: 12px;
                 color: Palette.text;
                 selection-background-color: Palette.accent.with-alpha(0.4);
-                accessible-label: "Note";
+                accessible-label: @tr("Note");
                 changed has-focus => { root.editing-changed(self.has-focus); }
                 edited => { root.text-edited(self.text); }
             }

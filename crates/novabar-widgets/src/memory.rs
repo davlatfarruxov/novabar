@@ -57,7 +57,7 @@ impl Widget for Memory {
                     compact: format::percent(pct),
                     title: "Memory".into(),
                     value: format::bytes(m.used_bytes),
-                    detail: format!("of {} · {}", format::bytes(m.total_bytes), format::percent(pct)),
+                    detail: novabar_core::t!("of {} · {}", format::bytes(m.total_bytes), format::percent(pct)),
                     progress: Some(m.fraction()),
                     health: usage_health(pct, self.thresholds.warn, self.thresholds.critical),
                     history: self.history.to_vec(),

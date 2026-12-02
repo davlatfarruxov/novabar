@@ -102,12 +102,12 @@ impl Widget for AiCost {
         let Some(d) = &self.remote.data else {
             return self.remote.placeholder(self.title(), "Loading usage…");
         };
-        let mut detail = vec!["This month".to_owned()];
+        let mut detail = vec![novabar_core::t!("This month").to_owned()];
         if let Some(t) = d.tokens {
-            detail.push(format!("{} tokens", format::count(t)));
+            detail.push(novabar_core::t!("{} tokens", format::count(t)));
         }
         if let Some(r) = d.refreshed_at.as_deref().and_then(|r| r.parse::<DateTime<Utc>>().ok()) {
-            detail.push(format!("as of {}", r.with_timezone(&Local).format("%H:%M")));
+            detail.push(novabar_core::t!("as of {}", r.with_timezone(&Local).format("%H:%M")));
         }
         let (progress, health) = if self.config.budget > 0.0 {
             let frac = (d.cost_usd / self.config.budget) as f32;
@@ -227,7 +227,7 @@ impl Widget for Balance {
             value,
             detail: format!(
                 "{}{}",
-                if d.available { "Available" } else { "Insufficient balance" },
+                novabar_core::i18n::tr(if d.available { "Available" } else { "Insufficient balance" }),
                 self.remote.stale_note()
             ),
             progress: None,

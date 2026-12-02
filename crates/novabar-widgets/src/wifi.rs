@@ -62,7 +62,7 @@ impl Widget for Wifi {
                     compact: format!("{}%", w.signal),
                     title: "Wi-Fi".into(),
                     value: name,
-                    detail: format!("Signal {}% · {}", w.signal, quality(w.signal)),
+                    detail: novabar_core::t!("Signal {}% · {}", w.signal, novabar_core::i18n::tr(quality(w.signal))),
                     progress: Some(w.signal as f32 / 100.0),
                     health: if w.signal < 35 { Health::Warning } else { Health::Normal },
                     history: Vec::new(),

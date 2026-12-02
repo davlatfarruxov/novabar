@@ -77,7 +77,7 @@ impl Widget for Currency {
             compact: format!("{} {}", format_rate(c.rate), c.quote),
             title,
             value: format_rate(c.rate),
-            detail: format!("1 {} in {} · ECB {date}{}", c.base, c.quote, self.remote.stale_note()),
+            detail: format!("{}{}", novabar_core::t!("1 {} in {} · ECB {}", c.base, c.quote, date), self.remote.stale_note()),
             progress: None,
             health: Health::Normal,
             history: Vec::new(),

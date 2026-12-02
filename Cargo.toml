@@ -50,6 +50,7 @@ sysinfo = { version = "0.40", default-features = false, features = ["system", "n
 libloading = "0.9"
 ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "fast"] }
 sha2 = "0.10"
+sys-locale = "0.3.2"
 base64 = "0.22"
 getrandom = "0.3"
 # HTTPS: rustls with the `ring` provider (cross-compiles cleanly for windows-gnu)

@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Local, NaiveDate};
+use chrono::{DateTime, Datelike, Local, NaiveDate};
 use novabar_core::registry::WidgetFactory;
 use novabar_core::{
     ActionOutcome, ConfigError, ConfigField, ConfigFieldKind, DataRequest, DataResult, Health, ListItem, ListView,
@@ -75,10 +75,10 @@ fn label(w: &When, now: DateTime<Local>) -> String {
     match w {
         When::AllDay(d) if *d <= today => "Today".into(),
         When::AllDay(d) if *d == today.succ_opt().unwrap_or(today) => "Tmrw".into(),
-        When::AllDay(d) => d.format("%a").to_string(),
+        When::AllDay(d) => novabar_core::format::weekday_short(d.weekday()).to_owned(),
         When::Timed(s, e) if *s <= now && now < *e => "Now".into(),
         When::Timed(s, _) if s.date_naive() == today => s.format("%H:%M").to_string(),
-        When::Timed(s, _) => s.format("%a %H:%M").to_string(),
+        When::Timed(s, _) => format!("{} {}", novabar_core::format::weekday_short(s.weekday()), s.format("%H:%M")),
     }
 }
 
@@ -113,7 +113,7 @@ impl Widget for Events {
         let current = parsed.iter().find(|(_, w)| matches!(w, When::Timed(s, e) if *s <= now && now < *e));
         let next_today = parsed.iter().find(|(_, w)| matches!(w, When::Timed(s, _) if *s > now && s.date_naive() == today));
         let (compact, health) = match (current, next_today) {
-            (Some((e, _)), _) => (format!("Now · {}", clip(&e.title, 18)), Health::Warning),
+            (Some((e, _)), _) => (novabar_core::t!("Now · {}", clip(&e.title, 18)), Health::Warning),
             (None, Some((e, When::Timed(s, _)))) => {
                 let mins = (*s - now).num_minutes();
                 (format!("{} {}", s.format("%H:%M"), clip(&e.title, 16)), if mins <= 10 { Health::Warning } else { Health::Normal })
@@ -122,8 +122,8 @@ impl Widget for Events {
         };
         let detail = match next_today {
             Some((_, When::Timed(s, _))) if current.is_none() => match (*s - now).num_minutes() {
-                m if m < 60 => format!("next in {m} min"),
-                m => format!("next in {} h {} min", m / 60, m % 60),
+                m if m < 60 => novabar_core::t!("next in {} min", m),
+                m => novabar_core::t!("next in {} h {} min", m / 60, m % 60),
             },
             _ if current.is_some() => "in progress".into(),
             _ => "nothing else today".into(),
@@ -148,7 +148,7 @@ impl Widget for Events {
                         secondary: label(w, now),
                     })
                     .collect(),
-                placeholder: format!("No events in the next {} days", self.config.days),
+                placeholder: novabar_core::t!("No events in the next {} days", self.config.days),
                 can_add: false,
                 readonly: true,
             }),

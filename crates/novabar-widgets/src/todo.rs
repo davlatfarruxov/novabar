@@ -89,11 +89,11 @@ impl Widget for Todo {
             compact: match open {
                 0 if total > 0 => "All done".into(),
                 0 => "To-do".into(),
-                n => format!("{n} to do"),
+                n => novabar_core::t!("{} to do", n),
             },
             title: "To-do".into(),
             value: String::new(),
-            detail: format!("{open} open · {} done", total - open),
+            detail: novabar_core::t!("{} open · {} done", open, total - open),
             progress: (total > 0).then(|| (total - open) as f32 / total as f32),
             health: Health::Normal,
             history: Vec::new(),

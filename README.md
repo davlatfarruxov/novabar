@@ -12,7 +12,7 @@ cards.
   (each calls one documented API); with none in your dock it makes no network requests.
 
 Connecting Gmail, Google Calendar or Spotify: [`docs/ACCOUNTS.md`](docs/ACCOUNTS.md).
-Writing plugins: [`docs/PLUGINS.md`](docs/PLUGINS.md). Testing on Windows: [`docs/WINDOWS-TEST-CHECKLIST.md`](docs/WINDOWS-TEST-CHECKLIST.md).
+Writing plugins: [`docs/PLUGINS.md`](docs/PLUGINS.md). Testing on Windows: [`docs/WINDOWS-TEST-CHECKLIST.md`](docs/WINDOWS-TEST-CHECKLIST.md). Translating: [`docs/TRANSLATING.md`](docs/TRANSLATING.md).
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design (framework
 choice, threading, widget contract, window management).
 
@@ -94,6 +94,7 @@ choice, threading, widget contract, window management).
 | Spotify: now playing on any device, progress, play/pause/next/previous via the Web API (403 → "needs Premium", 404 → "no active device", 204 → idle) | `providers/spotify.rs`, `spotify.rs` | mock-server tests; widget tests (one command at a time, never retried); design fixture. Spotify's hosts are blocked by the build VM's network proxy, so it was not called live |
 | Customize: account rows (Connect / Disconnect) and read-only list cards | `gallery.slint`, `components.slint` | live (screenshots) |
 | **Plugins**: sandboxed WebAssembly widgets (wasmi interpreter, no host imports, fuel + memory caps, validated manifest and replies); optional `system` and per-host HTTPS permissions; Rust SDK, example plugin, `cargo xtask plugin` | `novabar-plugins`, `novabar-plugin-sdk`, `plugins/moon-phase` | sandbox tests (WASI import refused, endless loop out of fuel, memory cap, hostile reply pointers, URL permission checks, crash → stopped); end-to-end test builds the example to wasm and drives it as a widget (~0.4 ms per update, debug); **live**: loaded at start-up, card + Settings → Plugins, hemisphere setting reached the plugin and was saved; broken plugin reported, removed plugin kept as an "Unavailable" card with its row intact |
+| **Languages**: English, Uzbek (Latin), Russian — Slint `@tr` + one gettext catalog per language shared with Rust (`t!`/`tn!`, Russian plurals, localized dates, units, weather place names); follows Windows, switchable live in Settings | `locales/`, `novabar-core/src/i18n.rs`, `tools/i18n/extract.py` | PO parser + plural rule tests; CI fails if any of the 465 strings is untranslated; **live**: dock, gallery, settings, tray strings switched uz ⇄ ru without restart (screenshots) |
 | Brightness: built-in panel via WMI (`WmiMonitorBrightness` / `WmiSetBrightness`), else external monitor via DDC/CI; Linux `/sys/class/backlight` (shown read-only without write permission) | `brightness.rs` (monitoring + widget) | sysfs fixture test (read, step, never fully off); widget tests; WMI/DDC initialise under Wine and report Unsupported; the step command returns an error, not a crash. The build VM has no backlight, so live it reads "Not available" |
 | Settings page in Customize: theme, material, position, edge distance, behaviour switches, shortcuts, custom themes, about | `gallery.slint`, `controller.rs` | live (screenshots) |
 | Custom themes: JSON files in the themes folder, "Create theme from current", validated and size-capped | `themes.rs` | unit tests; live: custom theme applied to dock + window and persisted |

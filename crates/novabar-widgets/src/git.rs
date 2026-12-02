@@ -64,12 +64,12 @@ impl Widget for Git {
         let changed = s.staged + s.modified + s.untracked + s.conflicts;
         let mut parts = Vec::new();
         if s.conflicts > 0 {
-            parts.push(format!("{} conflicts", s.conflicts));
+            parts.push(novabar_core::tn!("{} conflict", "{} conflicts", s.conflicts));
         }
         if changed == 0 {
             parts.push("clean".to_owned());
         } else {
-            parts.push(format!("{changed} changed"));
+            parts.push(novabar_core::t!("{} changed", changed));
         }
         if s.upstream.is_some() {
             parts.push(format!("↑{} ↓{}", s.ahead, s.behind));

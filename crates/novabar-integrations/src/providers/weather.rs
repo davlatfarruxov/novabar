@@ -101,7 +101,11 @@ pub async fn fetch(http: &Http, base: &str, geo_base: &str, params: &serde_json:
             url.query_pairs_mut()
                 .append_pair("name", location)
                 .append_pair("count", "1")
-                .append_pair("language", "en")
+                // Place names in the interface language ("Toshkent", "Ташкент").
+                .append_pair("language", match param(params, "lang") {
+                    Some(l @ ("uz" | "ru")) => l,
+                    _ => "en",
+                })
                 .append_pair("format", "json");
             let geo: GeoResponse = serde_json::from_value(http.get_json(url, &[]).await?)
                 .map_err(|e| DataError::Invalid(e.to_string()))?;

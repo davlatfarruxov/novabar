@@ -99,6 +99,14 @@
     },
     {
       "@type": "Question",
+      "name": "Which languages does NovaBar support?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "English, Uzbek and Russian. NovaBar follows your Windows display language, and you can switch at any time in Settings → Appearance → Language, without restarting."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Which versions of Windows does NovaBar support?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -184,10 +192,10 @@
       <div class="stage" aria-label="NovaBar on a Windows desktop: the expanded dock shows clock, Tashkent weather, CPU, memory and to-do cards; below, the compact pill shows the same values in one line" role="img">
         <div class="scaler">
           <div class="dock" aria-hidden="true">
-            <div class="row"><span class="orb"></span><span class="chip"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span data-time>15:15</span></span><span class="chip"><svg viewBox="0 0 24 24"><path d="M7.5 18a4 4 0 0 1-.5-8 5.5 5.5 0 0 1 10.5 1.5 3.25 3.25 0 0 1 0 6.5z"/></svg><span>11° Overcast</span></span><span class="chip"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg><span data-cpu-chip>2%</span></span><span class="chip"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 11h2M11 11h2M15 11h2"/></svg><span>3%</span></span><span class="chip"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg><span>3 to do</span></span></div>
+            <div class="row"><span class="orb"></span><span class="chip"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span data-time>15:15</span></span><span class="chip"><svg viewBox="0 0 24 24"><path d="M7.5 18a4 4 0 0 1-.5-8 5.5 5.5 0 0 1 10.5 1.5 3.25 3.25 0 0 1 0 6.5z"/></svg><span>11° Overcast</span></span><span class="chip"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg><span data-cpu-chip>2%</span></span><span class="chip"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 11h2M11 11h2M15 11h2"/></svg><span>31%</span></span><span class="chip"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg><span>3 to do</span></span></div>
             <div class="head"><span class="t"><span class="orb"></span>NovaBar</span><small>Click to pin / unpin</small></div>
             <div class="cards">
-              <div class="wc"><h4>Clock</h4><div class="v" data-time>15:15</div><div class="d" data-date>Tuesday, 1 December</div><div class="bar"><i style="width:62%"></i></div></div>
+              <div class="wc"><h4>Clock</h4><div class="v" data-time>15:15</div><div class="d" data-date></div><div class="bar"><i style="width:62%"></i></div></div>
               <div class="wc"><h4>Tashkent</h4><div class="v">11°C</div><div class="d">Overcast · H 14° L 6°</div></div>
               <div class="wc"><h4>CPU</h4><div class="v" data-cpu>2%</div><div class="d">8 logical cores</div><svg class="spark" viewBox="0 0 200 46" preserveAspectRatio="none"><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#42d9f4"/></linearGradient></defs><path d="M0 36 L200 36" fill="none" stroke="url(#sg)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="bar"><i style="width:4%"></i></div></div>
               <div class="wc"><h4>Memory</h4><div class="v">9.8 GB</div><div class="d">of 32 GB · 31%</div><div class="bar"><i style="width:31%"></i></div></div>
@@ -229,7 +237,7 @@
           <p>Hides automatically while a fullscreen game or video is focused. Not in the taskbar, not in Alt+Tab, always on top.</p>
         </article>
         <article class="tile s2 rv">
-          <div class="viz"><div class="na"><h4>GPU temperature</h4><span class="fake">0°C</span><span class="v">n/a</span></div></div>
+          <div class="viz"><div class="na"><h4>{e(load_po(code).get("GPU Temperature", ["GPU Temperature"])[0])}</h4><span class="fake">0°C</span><span class="v">n/a</span></div></div>
           <h3>Real data, never guessed</h3>
           <p>When a sensor or service isn&#x27;t available, the card says so instead of showing a fake 0 %. Integrations use official APIs only.</p>
         </article>
@@ -383,6 +391,7 @@ export_plugin!(Hello); <span class="c">// cargo xtask plugin ./hello</span></cod
       </div>
       <div class="rv">
         <details><summary>Is NovaBar free?</summary><p>Yes. NovaBar is free and open source under the MIT or Apache-2.0 license. There are no ads, accounts or paid tiers.</p></details>
+        <details><summary>Which languages does NovaBar support?</summary><p>English, Uzbek and Russian. NovaBar follows your Windows display language, and you can switch at any time in Settings → Appearance → Language, without restarting.</p></details>
         <details><summary>Which versions of Windows does NovaBar support?</summary><p>Windows 10 and Windows 11, 64-bit. Acrylic and Mica materials need Windows 11 22H2 or later; older versions use NovaBar&#x27;s own glass style.</p></details>
         <details><summary>Does NovaBar need administrator rights?</summary><p>No. The installer is per-user and installs into your own AppData folder, and the app runs without elevation.</p></details>
         <details><summary>Does NovaBar collect data or send telemetry?</summary><p>No. NovaBar has no telemetry. Your widgets and notes are stored in a local database, API keys are kept in Windows Credential Manager, and integrations only contact the services you add.</p></details>
@@ -419,6 +428,7 @@ export_plugin!(Hello); <span class="c">// cargo xtask plugin ./hello</span></cod
     </nav>
   </div>
 </footer>
+<script>window.NB_DATES={"d": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], "m": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], "fmt": "{}, {}", "dm": "{} {}"};</script>
 <script>
 (function(){
 var d=document.documentElement;d.classList.add('js');
@@ -431,7 +441,7 @@ fit();addEventListener('resize',fit);
 function two(n){return(n<10?'0':'')+n}
 function tick(){var n=new Date(),t=two(n.getHours())+':'+two(n.getMinutes());
 document.querySelectorAll('[data-time]').forEach(function(el){el.textContent=t});
-var dt=document.querySelector('[data-date]');if(dt)dt.textContent=n.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}
+var dt=document.querySelector('[data-date]');if(dt&&window.NB_DATES){var D=NB_DATES;dt.textContent=D.fmt.replace('{}',D.d[n.getDay()]).replace('{}',D.dm.replace('{}',n.getDate()).replace('{}',D.m[n.getMonth()]))}}
 tick();setInterval(tick,10000);
 var pts=[],cpu=document.querySelector('[data-cpu]'),cpuc=document.querySelector('[data-cpu-chip]'),path=document.querySelector('.spark path');
 for(var i=0;i<24;i++)pts.push(3+Math.random()*3);

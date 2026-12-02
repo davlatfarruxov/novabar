@@ -123,6 +123,8 @@ fn main() -> anyhow::Result<()> {
         }
     };
 
+    novabar_core::i18n::set_lang(settings.ui_language());
+
     let mut registry = WidgetRegistry::new();
     novabar_widgets::register_builtin(&mut registry)?;
     let _ = PLUGIN_STATUS.set(load_plugins(&mut registry, &dir));

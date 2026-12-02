@@ -57,6 +57,8 @@ pub struct AppSettings {
     pub hotkey_visible: String,
     /// Distance from the screen edge in logical pixels.
     pub edge_offset: f32,
+    /// Interface language: "system", "en", "uz" or "ru".
+    pub language: String,
 }
 
 impl Default for AppSettings {
@@ -74,12 +76,18 @@ impl Default for AppSettings {
             custom_theme: None,
             hotkey_expand: "Ctrl+Alt+N".into(),
             hotkey_visible: "Ctrl+Alt+H".into(),
+            language: "system".into(),
         }
     }
 }
 
 impl AppSettings {
     pub const STORAGE_KEY: &'static str = "app_settings";
+
+    /// The language to use: the explicit choice, or the OS language.
+    pub fn ui_language(&self) -> crate::i18n::Lang {
+        crate::i18n::Lang::from_code(&self.language).unwrap_or_else(crate::i18n::Lang::system)
+    }
 
     /// Clamp values that come from disk into sane ranges.
     pub fn sanitized(mut self) -> Self {
@@ -91,6 +99,9 @@ impl AppSettings {
             if h.len() > 40 {
                 h.truncate(40);
             }
+        }
+        if !matches!(self.language.as_str(), "system" | "en" | "uz" | "ru") {
+            self.language = "system".into();
         }
         if let Some(t) = &self.custom_theme {
             if t.is_empty() || t.chars().count() > 40 {

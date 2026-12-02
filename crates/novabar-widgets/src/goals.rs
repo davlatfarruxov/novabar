@@ -100,12 +100,12 @@ impl Widget for Goals {
         let total = self.state.goals.len();
         let done = self.state.goals.iter().filter(|g| g.done).count();
         let streak = self.current_streak();
-        let mut detail = format!("{done}/{total} today");
+        let mut detail = novabar_core::t!("{}/{} today", done, total);
         if streak > 0 {
-            detail.push_str(&format!(" · {streak}-day streak"));
+            detail.push_str(&novabar_core::tn!(" · {}-day streak", " · {}-day streak", streak));
         }
         WidgetView {
-            compact: if total == 0 { "Goals".into() } else { format!("{done}/{total} goals") },
+            compact: if total == 0 { novabar_core::t!("Goals").into() } else { novabar_core::t!("{}/{} goals", done, total) },
             title: "Daily goals".into(),
             value: String::new(),
             detail,

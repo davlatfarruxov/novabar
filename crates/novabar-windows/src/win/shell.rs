@@ -482,46 +482,49 @@ unsafe fn show_tray_menu(h: HWND) {
     }) else {
         return;
     };
-    let expand_label = wide(&format!("{}\t{}", if state.expanded { "Collapse" } else { "Expand" }, keys[0]));
-    let visible_label = wide(&format!("{}\t{}", if state.visible { "Hide dock" } else { "Show dock" }, keys[1]));
+    use novabar_core::i18n::tr;
+    let expand_label = format!("{}\t{}", tr(if state.expanded { "Collapse" } else { "Expand" }), keys[0]);
+    let visible_label = format!("{}\t{}", tr(if state.visible { "Hide dock" } else { "Show dock" }), keys[1]);
     // SAFETY: menu handles are created and destroyed here; strings are static.
     unsafe {
         let Ok(menu) = CreatePopupMenu() else { return };
-        let item = |menu: HMENU, cmd: TrayCommand, label: PCWSTR, checked: bool| {
+        // Labels are translated each time the menu opens, so a language change applies at once.
+        let item = |menu: HMENU, cmd: TrayCommand, label: &str, checked: bool| {
             let flags = if checked { MF_STRING | MF_CHECKED } else { MF_STRING };
-            let _ = AppendMenuW(menu, flags, cmd.id(), label);
+            let text = wide(label);
+            let _ = AppendMenuW(menu, flags, cmd.id(), PCWSTR(text.as_ptr()));
         };
         let sep = |menu: HMENU| {
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         };
-        item(menu, TrayCommand::OpenGallery, w!("Customize widgets…"), false);
+        item(menu, TrayCommand::OpenGallery, tr("Customize widgets…"), false);
         sep(menu);
-        item(menu, TrayCommand::ToggleExpand, PCWSTR(expand_label.as_ptr()), false);
-        item(menu, TrayCommand::ToggleVisible, PCWSTR(visible_label.as_ptr()), false);
+        item(menu, TrayCommand::ToggleExpand, &expand_label, false);
+        item(menu, TrayCommand::ToggleVisible, &visible_label, false);
         sep(menu);
-        item(menu, TrayCommand::EdgeTop, w!("Dock at top"), !state.edge_bottom);
-        item(menu, TrayCommand::EdgeBottom, w!("Dock at bottom"), state.edge_bottom);
+        item(menu, TrayCommand::EdgeTop, tr("Dock at top"), !state.edge_bottom);
+        item(menu, TrayCommand::EdgeBottom, tr("Dock at bottom"), state.edge_bottom);
         sep(menu);
-        item(menu, TrayCommand::ThemeSystem, w!("Theme: follow Windows"), state.theme == 0);
-        item(menu, TrayCommand::ThemeDark, w!("Theme: dark"), state.theme == 1);
-        item(menu, TrayCommand::ThemeLight, w!("Theme: light"), state.theme == 2);
+        item(menu, TrayCommand::ThemeSystem, tr("Theme: follow Windows"), state.theme == 0);
+        item(menu, TrayCommand::ThemeDark, tr("Theme: dark"), state.theme == 1);
+        item(menu, TrayCommand::ThemeLight, tr("Theme: light"), state.theme == 2);
         sep(menu);
-        item(menu, TrayCommand::BackdropGlass, w!("Material: NovaBar glass"), state.backdrop == 0);
-        item(menu, TrayCommand::BackdropAcrylic, w!("Material: Windows acrylic"), state.backdrop == 1);
-        item(menu, TrayCommand::BackdropMica, w!("Material: Windows mica"), state.backdrop == 2);
+        item(menu, TrayCommand::BackdropGlass, tr("Material: NovaBar glass"), state.backdrop == 0);
+        item(menu, TrayCommand::BackdropAcrylic, tr("Material: Windows acrylic"), state.backdrop == 1);
+        item(menu, TrayCommand::BackdropMica, tr("Material: Windows mica"), state.backdrop == 2);
         if state.monitor_count > 1 {
             sep(menu);
-            item(menu, TrayCommand::NextMonitor, w!("Move to next display"), false);
+            item(menu, TrayCommand::NextMonitor, tr("Move to next display"), false);
         }
         sep(menu);
-        item(menu, TrayCommand::ToggleAutostart, w!("Launch at sign-in"), state.autostart);
+        item(menu, TrayCommand::ToggleAutostart, tr("Launch at sign-in"), state.autostart);
         if state.update_ready {
-            item(menu, TrayCommand::InstallUpdate, w!("Install update and restart"), false);
+            item(menu, TrayCommand::InstallUpdate, tr("Install update and restart"), false);
         } else if state.updates_configured {
-            item(menu, TrayCommand::CheckUpdates, w!("Check for updates"), false);
+            item(menu, TrayCommand::CheckUpdates, tr("Check for updates"), false);
         }
         sep(menu);
-        item(menu, TrayCommand::Quit, w!("Quit NovaBar"), false);
+        item(menu, TrayCommand::Quit, tr("Quit NovaBar"), false);
 
         let mut pt = POINT::default();
         let _ = GetCursorPos(&mut pt);

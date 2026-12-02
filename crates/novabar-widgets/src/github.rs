@@ -55,15 +55,14 @@ impl Widget for GitHub {
         };
         let unread = if d.unread_capped { format!("{}+", d.unread) } else { d.unread.to_string() };
         let reviews = match d.review_requests {
-            0 => "no reviews requested".to_owned(),
-            1 => "1 review requested".to_owned(),
-            n => format!("{n} reviews requested"),
+            0 => novabar_core::t!("no reviews requested").to_owned(),
+            n => novabar_core::tn!("{} review requested", "{} reviews requested", n),
         };
         WidgetView {
             compact: if d.review_requests > 0 { format!("{unread} · {} PR", d.review_requests) } else { unread.clone() },
             title: "GitHub".into(),
             value: unread,
-            detail: format!("unread · {reviews}{}", self.remote.stale_note()),
+            detail: format!("{}{}", novabar_core::t!("unread · {}", reviews), self.remote.stale_note()),
             progress: None,
             health: if d.review_requests > 0 { Health::Warning } else { Health::Normal },
             history: Vec::new(),

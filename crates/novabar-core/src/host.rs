@@ -199,6 +199,13 @@ impl WidgetHost {
     }
 
     /// Layout of visible widgets, in dock order.
+    /// Re-render every widget (e.g. after the interface language changed).
+    pub fn refresh_all_views(&mut self) {
+        for h in &mut self.widgets {
+            h.last_view = h.widget.view();
+        }
+    }
+
     pub fn layout(&self) -> Vec<LayoutEntry> {
         self.visible()
             .map(|h| LayoutEntry {

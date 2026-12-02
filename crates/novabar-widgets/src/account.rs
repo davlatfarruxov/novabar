@@ -22,7 +22,7 @@ pub(crate) fn connect_view(title: &str, service: &str, error: Option<&DataError>
         health: if revoked { Health::Warning } else { Health::Unsupported },
         body: WidgetBody::Controls(ControlsView {
             headline: if revoked { "Sign-in expired".into() } else { "Not connected".into() },
-            subline: format!("Sign in with {service} in your browser"),
+            subline: novabar_core::t!("Sign in with {} in your browser", service),
             caption: if revoked {
                 "Reconnect to continue".into()
             } else {
@@ -31,7 +31,7 @@ pub(crate) fn connect_view(title: &str, service: &str, error: Option<&DataError>
             buttons: vec![ControlButton {
                 id: "connect".into(),
                 icon: LINK.into(),
-                label: format!("Connect {service}"),
+                label: novabar_core::t!("Connect {}", service),
                 enabled: true,
                 primary: true,
             }],

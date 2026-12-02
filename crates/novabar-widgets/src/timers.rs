@@ -194,7 +194,7 @@ impl Widget for Countdown {
         if self.state.engine.finish_if_due(self.now) {
             self.state.done = true;
             self.dirty = true;
-            self.pending = Some(Notification { title: format!("{} finished", self.label()), body: "Time is up.".into() });
+            self.pending = Some(Notification { title: novabar_core::t!("{} finished", novabar_core::i18n::tr_str(self.label())), body: novabar_core::t!("Time is up.").into() });
         }
     }
     fn view(&self) -> WidgetView {
@@ -387,7 +387,7 @@ impl Pomodoro {
 
     fn phase_label(&self) -> String {
         match self.state.phase {
-            Phase::Focus => format!("Focus · {} of {}", self.state.completed + 1, self.config.rounds as u32),
+            Phase::Focus => novabar_core::t!("Focus · {} of {}", self.state.completed + 1, self.config.rounds as u32),
             Phase::ShortBreak => "Short break".into(),
             Phase::LongBreak => "Long break".into(),
         }
@@ -417,10 +417,10 @@ impl Widget for Pomodoro {
             let mins = self.phase_ms(self.state.phase) / MINUTE;
             self.pending = Some(match was {
                 Phase::Focus => Notification {
-                    title: "Focus session done".into(),
-                    body: format!("Take a {mins}-minute break."),
+                    title: novabar_core::t!("Focus session done").into(),
+                    body: novabar_core::t!("Take a {}-minute break.", mins),
                 },
-                _ => Notification { title: "Break over".into(), body: format!("Back to focus for {mins} minutes.") },
+                _ => Notification { title: novabar_core::t!("Break over").into(), body: novabar_core::tn!("Back to focus for {} minute.", "Back to focus for {} minutes.", mins) },
             });
             self.dirty = true;
         }
@@ -429,8 +429,8 @@ impl Widget for Pomodoro {
         let e = &self.state.engine;
         let t = hms(e.remaining(self.now), true);
         let short = match self.state.phase {
-            Phase::Focus => "Focus",
-            _ => "Break",
+            Phase::Focus => novabar_core::i18n::tr("Focus"),
+            _ => novabar_core::i18n::tr("Break"),
         };
         WidgetView {
             compact: format!("{short} {t}"),
@@ -441,8 +441,7 @@ impl Widget for Pomodoro {
                 subline: self.phase_label(),
                 caption: match self.state.today {
                     0 => String::new(),
-                    1 => "1 session today".into(),
-                    n => format!("{n} sessions today"),
+                    n => novabar_core::tn!("{} session today", "{} sessions today", n),
                 },
                 buttons: vec![btn("reset", ICON_RESET, "Reset", false), play_pause(e.running()), btn("skip", ICON_NEXT, "Skip", false)],
                 level: Some(e.progress(self.now)),

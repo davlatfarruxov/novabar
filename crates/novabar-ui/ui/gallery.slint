@@ -201,7 +201,7 @@ component Stepper inherits HorizontalLayout {
     IconButton {
         icon: "M6 12h12";
         size: 22px;
-        tooltip: "Decrease";
+        tooltip: @tr("Decrease");
         enabled: root.value > root.lo;
         clicked => { root.changed-to(max(root.lo, root.value - root.step)); }
     }
@@ -217,7 +217,7 @@ component Stepper inherits HorizontalLayout {
     IconButton {
         icon: Glyphs.plus;
         size: 22px;
-        tooltip: "Increase";
+        tooltip: @tr("Increase");
         enabled: root.value < root.hi;
         clicked => { root.changed-to(min(root.hi, root.value + root.step)); }
     }
@@ -283,7 +283,7 @@ component SecretEditor inherits VerticalLayout {
             overflow: elide;
         }
         Text {
-            text: field.secret-set ? "Saved in " + GalleryText.secret-store : "Not set";
+            text: field.secret-set ? @tr("Saved in {}", GalleryText.secret-store) : @tr("Not set");
             font-size: 11px;
             color: field.secret-set ? Palette.accent-alt : Palette.warning;
             wrap: word-wrap;
@@ -294,17 +294,17 @@ component SecretEditor inherits VerticalLayout {
         key := Field {
             horizontal-stretch: 1;
             password: true;
-            placeholder: field.secret-set ? "Paste a new key to replace" : field.hint;
+            placeholder: field.secret-set ? @tr("Paste a new key to replace") : field.hint;
             committed(v) => { root.save(v); self.clear(); }
         }
         Button {
-            label: "Save";
+            label: @tr("Save");
             primary: true;
             enabled: key.current != "";
             clicked => { root.save(key.current); key.clear(); }
         }
         if field.secret-set: Button {
-            label: "Remove";
+            label: @tr("Remove");
             clicked => { root.remove(); }
         }
     }
@@ -321,14 +321,14 @@ component AccountEditor inherits VerticalLayout {
             alignment: center;
             Text { text: field.label; font-size: 12px; color: Palette.text-muted; overflow: elide; }
             Text {
-                text: field.secret-set ? "Connected · " + GalleryText.secret-store : field.hint;
+                text: field.secret-set ? @tr("Connected · {}", GalleryText.secret-store) : field.hint;
                 font-size: 11px;
                 color: field.secret-set ? Palette.accent-alt : Palette.text-muted;
                 wrap: word-wrap;
             }
         }
         Button {
-            label: field.secret-set ? "Disconnect" : "Connect";
+            label: field.secret-set ? @tr("Disconnect") : @tr("Connect");
             primary: !field.secret-set;
             clicked => { root.account(!field.secret-set); }
         }
@@ -396,27 +396,27 @@ component InstanceRow inherits Rectangle {
                 overflow: elide;
             }
             if !data.visible: Text {
-                text: "Hidden";
+                text: @tr("Hidden");
                 font-size: 11px;
                 color: Palette.text-muted;
                 vertical-alignment: center;
             }
-            IconButton { icon: Glyphs.chevron-up; tooltip: "Move left"; enabled: !data.first; clicked => { root.move(-1); } }
-            IconButton { icon: Glyphs.chevron-down; tooltip: "Move right"; enabled: !data.last; clicked => { root.move(1); } }
+            IconButton { icon: Glyphs.chevron-up; tooltip: @tr("Move left"); enabled: !data.first; clicked => { root.move(-1); } }
+            IconButton { icon: Glyphs.chevron-down; tooltip: @tr("Move right"); enabled: !data.last; clicked => { root.move(1); } }
             IconButton {
                 icon: data.visible ? GalleryGlyphs.eye : GalleryGlyphs.eye-off;
-                tooltip: data.visible ? "Hide from dock" : "Show in dock";
+                tooltip: data.visible ? @tr("Hide from dock") : @tr("Show in dock");
                 clicked => { root.set-visible(!data.visible); }
             }
-            IconButton { icon: GalleryGlyphs.gear; tooltip: "Settings"; clicked => { root.open = !root.open; } }
-            IconButton { icon: GalleryGlyphs.trash; tooltip: "Remove from dock"; clicked => { root.remove(); } }
+            IconButton { icon: GalleryGlyphs.gear; tooltip: @tr("Settings"); clicked => { root.open = !root.open; } }
+            IconButton { icon: GalleryGlyphs.trash; tooltip: @tr("Remove from dock"); clicked => { root.remove(); } }
         }
         if root.open: VerticalLayout {
             padding-left: 22px;
             padding-right: 4px;
             spacing: 2px;
             SettingRow {
-                label: "Size";
+                label: @tr("Size");
                 Segmented {
                     options: ["S", "M", "L"];
                     selected: data.size;
@@ -467,7 +467,7 @@ component InstanceRow inherits Rectangle {
             }
             }
             if data.fields.length == 0: Text {
-                text: "No other settings";
+                text: @tr("No other settings");
                 font-size: 11px;
                 color: Palette.text-muted;
             }
@@ -508,14 +508,14 @@ component Tile inherits Rectangle {
                     overflow: elide;
                 }
                 Text {
-                    text: root.item.category-label + (root.item.in-dock > 0 ? " · in dock" + (root.item.in-dock > 1 ? " ×" + root.item.in-dock : "") : "");
+                    text: root.item.category-label + (root.item.in-dock > 0 ? " · " + (root.item.in-dock > 1 ? @tr("in dock ×{}", root.item.in-dock) : @tr("in dock")) : "");
                     font-size: 11px;
                     color: Palette.text-muted;
                     overflow: elide;
                 }
             }
             Button {
-                label: root.item.in-dock > 0 ? "Add another" : "Add";
+                label: root.item.in-dock > 0 ? @tr("Add another") : @tr("Add");
                 primary: root.item.in-dock == 0;
                 enabled: root.can-add;
                 y: (parent.height - self.height) / 2;
@@ -533,6 +533,7 @@ component Tile inherits Rectangle {
 }
 
 export struct SettingsData {
+    language-index: int,
     theme-options: [string],
     theme-index: int,
     material-index: int,
@@ -596,7 +597,7 @@ component SettingsPage inherits Flickable {
     callback open-themes();
     callback open-plugins();
     callback create-theme();
-    property <string> win-only: data.windows ? "" : "Windows only (not available in this preview)";
+    property <string> win-only: data.windows ? "" : @tr("Windows only (not available in this preview)");
     content-height: max(self.height, col.preferred-height);
     col := VerticalLayout {
         width: min(parent.width, 600px);
@@ -604,57 +605,61 @@ component SettingsPage inherits Flickable {
         spacing: 6px;
         padding-bottom: 16px;
         Section {
-            title: "Appearance";
+            title: @tr("Appearance");
             SettingRow {
-                label: "Theme";
+                label: @tr("Language");
+                Segmented { options: [@tr("System"), "English", "O‘zbekcha", "Русский"]; selected: data.language-index; chosen(i) => { root.choice("language", i); } }
+            }
+            SettingRow {
+                label: @tr("Theme");
                 Segmented { options: data.theme-options; selected: data.theme-index; chosen(i) => { root.choice("theme", i); } }
             }
             SettingRow {
-                label: "Material";
+                label: @tr("Material");
                 Segmented {
-                    options: ["Glass", "Acrylic", "Mica"];
+                    options: [@tr("Glass"), "Acrylic", "Mica"];
                     selected: data.material-index;
                     enabled: data.windows;
                     chosen(i) => { root.choice("material", i); }
                 }
             }
             SettingRow {
-                label: "Position";
-                Segmented { options: ["Top", "Bottom"]; selected: data.edge-index; chosen(i) => { root.choice("edge", i); } }
+                label: @tr("Position");
+                Segmented { options: [@tr("Top"), @tr("Bottom")]; selected: data.edge-index; chosen(i) => { root.choice("edge", i); } }
             }
             SettingRow {
-                label: "Distance from screen edge (px)";
+                label: @tr("Distance from screen edge (px)");
                 Stepper { width: 110px; value: data.edge-offset; lo: 0; hi: 64; step: 2; changed-to(v) => { root.number("edge_offset", v); } }
             }
         }
         Section {
-            title: "Behaviour";
-            note: root.win-only != "" ? "Fullscreen hiding, sign-in launch and updates are Windows features." : "";
+            title: @tr("Behaviour");
+            note: root.win-only != "" ? @tr("Fullscreen hiding, sign-in launch and updates are Windows features.") : "";
             SettingRow {
-                label: "Expand when the pointer rests on the dock";
+                label: @tr("Expand when the pointer rests on the dock");
                 Switch { checked: data.expand-on-hover; y: (parent.height - self.height) / 2; toggled(v) => { root.toggle("expand_on_hover", v); } }
             }
             SettingRow {
-                label: "Hide while a fullscreen app is focused";
+                label: @tr("Hide while a fullscreen app is focused");
                 Switch { checked: data.hide-on-fullscreen; enabled: data.windows; y: (parent.height - self.height) / 2; toggled(v) => { root.toggle("hide_on_fullscreen", v); } }
             }
             SettingRow {
-                label: "Launch at sign-in";
+                label: @tr("Launch at sign-in");
                 Switch { checked: data.autostart; enabled: data.windows; y: (parent.height - self.height) / 2; toggled(v) => { root.toggle("autostart", v); } }
             }
             SettingRow {
-                label: data.updates-configured ? "Check for updates (signed, daily; applies after restart)" : "Check for updates (not available in this build)";
+                label: data.updates-configured ? @tr("Check for updates (signed, daily; applies after restart)") : @tr("Check for updates (not available in this build)");
                 Switch { checked: data.check-updates; enabled: data.updates-configured; y: (parent.height - self.height) / 2; toggled(v) => { root.toggle("check_updates", v); } }
             }
         }
         Section {
-            title: "Keyboard shortcuts";
-            note: data.windows ? "Use Ctrl, Alt or Win with a letter, digit, F-key or Space, e.g. Ctrl+Alt+N. Press Enter to apply." : root.win-only;
+            title: @tr("Keyboard shortcuts");
+            note: data.windows ? @tr("Use Ctrl, Alt or Win with a letter, digit, F-key or Space, e.g. Ctrl+Alt+N. Press Enter to apply.") : root.win-only;
             VerticalLayout {
                 spacing: 4px;
-                Text { text: "Expand / collapse"; font-size: 12px; color: Palette.text-muted; }
+                Text { text: @tr("Expand / collapse"); font-size: 12px; color: Palette.text-muted; }
                 Field { value: data.hotkey-expand; placeholder: "Ctrl+Alt+N"; committed(v) => { root.hotkey("expand", v); } }
-                Text { text: "Show / hide the dock"; font-size: 12px; color: Palette.text-muted; }
+                Text { text: @tr("Show / hide the dock"); font-size: 12px; color: Palette.text-muted; }
                 Field { value: data.hotkey-visible; placeholder: "Ctrl+Alt+H"; committed(v) => { root.hotkey("visible", v); } }
                 if data.hotkey-status != "": Text {
                     text: data.hotkey-status;
@@ -665,41 +670,41 @@ component SettingsPage inherits Flickable {
             }
         }
         Section {
-            title: "Custom themes";
-            note: "Themes are JSON files in your themes folder (colors as #RRGGBBAA). Create one from the current theme, edit it, then pick it above.";
+            title: @tr("Custom themes");
+            note: @tr("Themes are JSON files in your themes folder (colors as #RRGGBBAA). Create one from the current theme, edit it, then pick it above.");
             HorizontalLayout {
                 spacing: 8px;
                 padding-top: 6px;
                 padding-bottom: 6px;
                 alignment: start;
-                Button { label: "Create theme from current"; primary: true; clicked => { root.create-theme(); } }
-                Button { label: "Open themes folder"; clicked => { root.open-themes(); } }
+                Button { label: @tr("Create theme from current"); primary: true; clicked => { root.create-theme(); } }
+                Button { label: @tr("Open themes folder"); clicked => { root.open-themes(); } }
             }
             Text { text: data.themes-dir; font-size: 11px; color: Palette.text-muted; wrap: word-wrap; }
         }
         Section {
-            title: "Plugins";
-            note: "A plugin is a folder with plugin.json and widget.wasm. Plugins run sandboxed: no files, no network except hosts they list, and capped CPU time and memory. Restart NovaBar after adding or removing one.";
+            title: @tr("Plugins");
+            note: @tr("A plugin is a folder with plugin.json and widget.wasm. Plugins run sandboxed: no files, no network except hosts they list, and capped CPU time and memory. Restart NovaBar after adding or removing one.");
             HorizontalLayout {
                 padding-top: 6px;
                 padding-bottom: 6px;
                 alignment: start;
-                Button { label: "Open plugins folder"; clicked => { root.open-plugins(); } }
+                Button { label: @tr("Open plugins folder"); clicked => { root.open-plugins(); } }
             }
             Text { text: data.plugins-status; font-size: 11px; color: Palette.text; wrap: word-wrap; }
             Text { text: data.plugins-dir; font-size: 11px; color: Palette.text-muted; wrap: word-wrap; }
         }
         Section {
-            title: "About";
+            title: @tr("About");
             Text { text: "NovaBar " + data.version; font-size: 12px; color: Palette.text; }
-            Text { text: "Data: " + data.data-dir; font-size: 11px; color: Palette.text-muted; wrap: word-wrap; }
-            Text { text: "No telemetry. Integrations contact only the services you add."; font-size: 11px; color: Palette.text-muted; wrap: word-wrap; }
+            Text { text: @tr("Data: {}", data.data-dir); font-size: 11px; color: Palette.text-muted; wrap: word-wrap; }
+            Text { text: @tr("No telemetry. Integrations contact only the services you add."); font-size: 11px; color: Palette.text-muted; wrap: word-wrap; }
         }
     }
 }
 
 export component GalleryWindow inherits Window {
-    title: "NovaBar · Customize";
+    title: @tr("NovaBar · Customize");
     preferred-width: 1080px;
     preferred-height: 700px;
     min-width: 760px;
@@ -751,13 +756,13 @@ export component GalleryWindow inherits Window {
                 VerticalLayout {
                     spacing: 2px;
                     Text {
-                        text: root.page == 0 ? "Widget gallery" : "Settings";
+                        text: root.page == 0 ? @tr("Widget gallery") : @tr("Settings");
                         font-size: 22px;
                         font-weight: 700;
                         color: Palette.text;
                     }
                     Text {
-                        text: root.page == 0 ? "Pick widgets for your dock. Previews show live data." : "How the dock looks and behaves.";
+                        text: root.page == 0 ? @tr("Pick widgets for your dock. Previews show live data.") : @tr("How the dock looks and behaves.");
                         font-size: 12px;
                         color: Palette.text-muted;
                         // Elide rather than force the window wider than its default size.
@@ -766,13 +771,13 @@ export component GalleryWindow inherits Window {
                     }
                 }
                 Pill {
-                    label: "Widgets";
+                    label: @tr("Widgets");
                     selected: root.page == 0;
                     y: (parent.height - self.height) / 2;
                     clicked => { root.page = 0; root.page-changed(0); }
                 }
                 Pill {
-                    label: "Settings";
+                    label: @tr("Settings");
                     selected: root.page == 1;
                     y: (parent.height - self.height) / 2;
                     clicked => { root.page = 1; root.page-changed(1); }
@@ -807,13 +812,13 @@ export component GalleryWindow inherits Window {
                                 font-size: 13px;
                                 color: Palette.text;
                                 vertical-alignment: center;
-                                accessible-label: "Search widgets";
+                                accessible-label: @tr("Search widgets");
                                 edited => { root.search-changed(self.text); }
                             }
                             if root.search == "": Text {
                                 x: 0;
                                 height: 100%;
-                                text: "Search widgets";
+                                text: @tr("Search widgets");
                                 font-size: 13px;
                                 color: Palette.text-muted;
                                 vertical-alignment: center;
@@ -873,7 +878,7 @@ export component GalleryWindow inherits Window {
                 }
                 if root.catalog.length == 0: Text {
                     y: 20px;
-                    text: root.search != "" ? "No widgets match “" + root.search + "”." : "No widgets in this category yet. More arrive with upcoming releases.";
+                    text: root.search != "" ? @tr("No widgets match “{}”.", root.search) : "No widgets in this category yet. More arrive with upcoming releases.";
                     font-size: 13px;
                     color: Palette.text-muted;
                 }
@@ -891,7 +896,7 @@ export component GalleryWindow inherits Window {
                 spacing: 12px;
                 HorizontalLayout {
                     Text {
-                        text: "In your dock";
+                        text: @tr("In your dock");
                         font-size: 16px;
                         font-weight: 700;
                         color: Palette.text;
@@ -905,7 +910,7 @@ export component GalleryWindow inherits Window {
                     }
                 }
                 Text {
-                    text: "Drag cards in the dock to reorder, or use the arrows here.";
+                    text: @tr("Drag cards in the dock to reorder, or use the arrows here.");
                     font-size: 11px;
                     color: Palette.text-muted;
                     wrap: word-wrap;
@@ -931,7 +936,7 @@ export component GalleryWindow inherits Window {
                             account(k, c) => { root.account(k, c); }
                         }
                         if root.instances.length == 0: Text {
-                            text: "Your dock is empty. Add a widget from the gallery.";
+                            text: @tr("Your dock is empty. Add a widget from the gallery.");
                             font-size: 12px;
                             color: Palette.text-muted;
                             wrap: word-wrap;

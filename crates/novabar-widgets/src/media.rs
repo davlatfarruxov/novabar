@@ -96,8 +96,8 @@ impl Widget for NowPlaying {
                         headline: title,
                         subline,
                         caption: match (playing, m.source.is_empty()) {
-                            (true, false) => format!("Playing in {}", m.source),
-                            (false, false) => format!("Paused · {}", m.source),
+                            (true, false) => novabar_core::t!("Playing in {}", m.source),
+                            (false, false) => novabar_core::t!("Paused · {}", m.source),
                             (true, true) => "Playing".into(),
                             (false, true) => "Paused".into(),
                         },

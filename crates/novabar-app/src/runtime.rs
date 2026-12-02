@@ -46,6 +46,8 @@ pub enum Command {
     SetPaused(bool),
     /// A credential was saved or removed: refetch the integrations using it.
     SecretChanged(String),
+    /// The interface language changed: re-render every widget.
+    RefreshViews,
     /// Connect or disconnect an OAuth account (gallery button).
     Account(novabar_core::AccountAction),
     /// Check the update feed now (tray menu; Windows only).
@@ -343,6 +345,15 @@ impl Runtime {
                 }
             }
             Command::SecretChanged(name) => self.scheduler.secret_changed(&name, Instant::now()),
+            Command::RefreshViews => {
+                self.host.refresh_all_views();
+                // Requests that depend on the language (weather place names) refetch.
+                self.sync_integrations();
+                push(&self.ui, HostUpdate::Layout(self.host.layout()));
+                if self.gallery_open {
+                    push_gallery(self.gallery_data(true, None));
+                }
+            }
             Command::Account(action) => {
                 tokio::spawn(crate::accounts::run(action, self.accounts_done.clone()));
             }

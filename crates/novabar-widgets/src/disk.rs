@@ -80,9 +80,9 @@ impl Widget for Disk {
         let max = self.raw.iter().copied().fold(MIN_SCALE, f64::max);
         WidgetView {
             compact: format::percent(pct),
-            title: format!("Disk {}", d.mount.trim_end_matches(['\\', '/']).trim()).trim().to_owned(),
-            value: format!("{} free", format::bytes(free)),
-            detail: format!("of {}{io}", format::bytes(d.total_bytes)),
+            title: novabar_core::t!("Disk {}", d.mount.trim_end_matches(['\\', '/']).trim()).trim().to_owned(),
+            value: novabar_core::t!("{} free", format::bytes(free)),
+            detail: format!("{}{io}", novabar_core::t!("of {}", format::bytes(d.total_bytes))),
             progress: Some(d.fraction()),
             health: usage_health(pct, self.thresholds.warn, self.thresholds.critical),
             history: self.raw.iter().map(|v| (v / max) as f32).collect(),

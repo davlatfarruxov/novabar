@@ -44,12 +44,12 @@ impl DataError {
     /// Short human text for a card's detail line.
     pub fn summary(&self) -> String {
         match self {
-            DataError::NotConfigured(m) => m.clone(),
-            DataError::MissingSecret(_) => "Add your key in Customize".into(),
-            DataError::Unauthorized => "Key rejected — check it in Customize".into(),
-            DataError::RateLimited { .. } => "Rate limited — retrying later".into(),
-            DataError::Unavailable(m) => format!("Offline: {m}"),
-            DataError::Invalid(m) => format!("Unexpected reply: {m}"),
+            DataError::NotConfigured(m) => crate::i18n::tr_str(m).to_owned(),
+            DataError::MissingSecret(_) => crate::t!("Add your key in Customize").into(),
+            DataError::Unauthorized => crate::t!("Key rejected — check it in Customize").into(),
+            DataError::RateLimited { .. } => crate::t!("Rate limited — retrying later").into(),
+            DataError::Unavailable(m) => crate::t!("Offline: {}", crate::i18n::tr_str(m)),
+            DataError::Invalid(m) => crate::t!("Unexpected reply: {}", m),
         }
     }
 

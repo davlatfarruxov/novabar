@@ -120,7 +120,7 @@ export component DockWindow inherits Window {
                 Orb { size: 22px; y: (parent.height - self.height) / 2; }
                 for w in root.widgets: Chip { data: w; }
                 if root.widgets.length == 0: Text {
-                    text: "Add widgets";
+                    text: @tr("Add widgets");
                     color: Palette.text-muted;
                     font-size: 13px;
                     vertical-alignment: center;
@@ -152,14 +152,14 @@ export component DockWindow inherits Window {
                     if cards-flick.content-width > cards-flick.width: IconButton {
                         icon: Glyphs.chevron-left;
                         size: 20px;
-                        tooltip: "Scroll left";
+                        tooltip: @tr("Scroll left");
                         enabled: cards-flick.content-x < 0;
                         clicked => { cards-flick.content-x = min(0px, cards-flick.content-x + cards-flick.width * 0.8); }
                     }
                     if cards-flick.content-width > cards-flick.width: IconButton {
                         icon: Glyphs.chevron-right;
                         size: 20px;
-                        tooltip: "Scroll right";
+                        tooltip: @tr("Scroll right");
                         enabled: cards-flick.content-x > cards-flick.width - cards-flick.content-width;
                         clicked => { cards-flick.content-x = max(cards-flick.width - cards-flick.content-width, cards-flick.content-x - cards-flick.width * 0.8); }
                     }
@@ -172,7 +172,7 @@ export component DockWindow inherits Window {
                     IconButton {
                         icon: Glyphs.plus;
                         size: 22px;
-                        tooltip: "Customize widgets";
+                        tooltip: @tr("Customize widgets");
                         clicked => { root.open-gallery(); }
                     }
                 }

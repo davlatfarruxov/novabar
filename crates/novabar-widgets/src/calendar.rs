@@ -82,12 +82,12 @@ impl Calendar {
         let mut wd = start_wd;
         let weekdays = (0..7)
             .map(|_| {
-                let label = wd.to_string()[..2].to_owned();
+                let label = novabar_core::i18n::tr_str(&wd.to_string()[..2]).to_owned();
                 wd = wd.succ();
                 label
             })
             .collect();
-        CalendarView { title: first.format("%B %Y").to_string(), weekdays, days }
+        CalendarView { title: format!("{} {}", novabar_core::format::month(first.month()), first.year()), weekdays, days }
     }
 }
 
@@ -108,10 +108,10 @@ impl Widget for Calendar {
     fn view(&self) -> WidgetView {
         let today = self.today.unwrap_or_else(|| Local::now().date_naive());
         WidgetView {
-            compact: today.format("%a %-d").to_string(),
+            compact: format!("{} {}", novabar_core::format::weekday_short(today.weekday()), today.day()),
             title: "Calendar".into(),
-            value: today.format("%A").to_string(),
-            detail: today.format("%-d %B %Y").to_string(),
+            value: novabar_core::format::weekday(today.weekday()).to_owned(),
+            detail: format!("{} {}", novabar_core::format::day_month(&today), today.year()),
             progress: None,
             health: if self.today.is_some() { Health::Normal } else { Health::Pending },
             history: Vec::new(),

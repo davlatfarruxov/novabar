@@ -9,6 +9,7 @@ by adding an entry to `LANGS` and `TEXT` with the same keys.
 """
 
 import html
+import re
 import json
 import sys
 from pathlib import Path
@@ -110,6 +111,7 @@ TEXT = {
         "faq_title": "Frequently asked questions",
         "faq": [
             ("Is NovaBar free?", "Yes. NovaBar is free and open source under the MIT or Apache-2.0 license. There are no ads, accounts or paid tiers."),
+            ("Which languages does NovaBar support?", "English, Uzbek and Russian. NovaBar follows your Windows display language, and you can switch at any time in Settings → Appearance → Language, without restarting."),
             ("Which versions of Windows does NovaBar support?", "Windows 10 and Windows 11, 64-bit. Acrylic and Mica materials need Windows 11 22H2 or later; older versions use NovaBar's own glass style."),
             ("Does NovaBar need administrator rights?", "No. The installer is per-user and installs into your own AppData folder, and the app runs without elevation."),
             ("Does NovaBar collect data or send telemetry?", "No. NovaBar has no telemetry. Your widgets and notes are stored in a local database, API keys are kept in Windows Credential Manager, and integrations only contact the services you add."),
@@ -221,7 +223,7 @@ TEXT = {
         "faq_title": "Ko‘p beriladigan savollar",
         "faq": [
             ("NovaBar bepulmi?", "Ha. NovaBar MIT yoki Apache-2.0 litsenziyasi ostida bepul va ochiq kodli. Reklama, hisob yoki pullik tarif yo‘q."),
-            ("Ilova o‘zbek tilidami?", "Hozircha NovaBar interfeysi ingliz tilida. Ushbu sahifa o‘zbek tilida; ilovani tarjima qilish rejalarimizda bor."),
+            ("Ilova o‘zbek tilidami?", "Ha. NovaBar o‘zbek, rus va ingliz tillarida ishlaydi. Til Windows tiliga qarab tanlanadi; uni Sozlamalar → Ko‘rinish → Til bo‘limida istalgan vaqtda, qayta ishga tushirmasdan o‘zgartirish mumkin."),
             ("Windows’ning qaysi versiyalari qo‘llab-quvvatlanadi?", "64-bitli Windows 10 va Windows 11. Acrylic va Mica materiallari Windows 11 22H2 yoki undan keyingi versiyani talab qiladi; eski versiyalarda NovaBar’ning o‘z shisha uslubi ishlatiladi."),
             ("Administrator huquqi kerakmi?", "Yo‘q. O‘rnatuvchi faqat joriy foydalanuvchi uchun, sizning AppData papkangizga o‘rnatadi va ilova administrator huquqisiz ishlaydi."),
             ("NovaBar ma’lumot yig‘adimi yoki telemetriya yuboradimi?", "Yo‘q. Vidjetlar va eslatmalar mahalliy bazada, API kalitlari Windows Credential Manager’da saqlanadi, integratsiyalar esa faqat siz qo‘shgan xizmatlarga murojaat qiladi."),
@@ -333,7 +335,7 @@ TEXT = {
         "faq_title": "Частые вопросы",
         "faq": [
             ("NovaBar бесплатный?", "Да. NovaBar бесплатный и с открытым кодом по лицензии MIT или Apache-2.0. Без рекламы, аккаунтов и платных тарифов."),
-            ("Приложение на русском языке?", "Пока интерфейс NovaBar на английском. Эта страница — на русском; перевод приложения есть в планах."),
+            ("Приложение на русском языке?", "Да. NovaBar работает на русском, узбекском и английском. Язык выбирается по языку Windows, а сменить его можно в любой момент в Настройки → Внешний вид → Язык, без перезапуска."),
             ("Какие версии Windows поддерживаются?", "64-битные Windows 10 и Windows 11. Материалам Acrylic и Mica нужна Windows 11 22H2 или новее; в более старых версиях используется собственный стеклянный стиль NovaBar."),
             ("Нужны ли права администратора?", "Нет. Установщик ставит программу только для текущего пользователя в вашу папку AppData, и она работает без повышенных прав."),
             ("NovaBar собирает данные или отправляет телеметрию?", "Нет. Виджеты и заметки хранятся в локальной базе, API-ключи — в диспетчере учётных данных Windows, а интеграции обращаются только к добавленным вами сервисам."),
@@ -442,7 +444,7 @@ fit();addEventListener('resize',fit);
 function two(n){return(n<10?'0':'')+n}
 function tick(){var n=new Date(),t=two(n.getHours())+':'+two(n.getMinutes());
 document.querySelectorAll('[data-time]').forEach(function(el){el.textContent=t});
-var dt=document.querySelector('[data-date]');if(dt)dt.textContent=n.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}
+var dt=document.querySelector('[data-date]');if(dt&&window.NB_DATES){var D=NB_DATES;dt.textContent=D.fmt.replace('{}',D.d[n.getDay()]).replace('{}',D.dm.replace('{}',n.getDate()).replace('{}',D.m[n.getMonth()]))}}
 tick();setInterval(tick,10000);
 var pts=[],cpu=document.querySelector('[data-cpu]'),cpuc=document.querySelector('[data-cpu-chip]'),path=document.querySelector('.spark path');
 for(var i=0;i<24;i++)pts.push(3+Math.random()*3);
@@ -464,25 +466,83 @@ def chip(icon, text, attr=""):
     return f'<span class="chip"><svg viewBox="0 0 24 24">{CHIP_ICONS[icon]}</svg><span{attr}>{text}</span></span>'
 
 
-def demo_dock(t):
-    # The demo shows the app's real (English) interface.
+def load_po(code):
+    """The app's own catalog, so the demo uses exactly the app's wording."""
+    if code == "en":
+        return {}
+    text = (ROOT / f"locales/{code}/LC_MESSAGES/novabar-ui.po").read_text(encoding="utf-8")
+    out = {}
+    for block in re.split(r"\n\s*\n", text):
+        mid = re.search(r'^msgid "((?:[^"\\]|\\.)*)"', block, re.M)
+        strs = re.findall(r'^msgstr(?:\[\d\])? "((?:[^"\\]|\\.)*)"', block, re.M)
+        if mid and mid.group(1) and strs:
+            out[mid.group(1)] = [x.replace('\\"', '"') for x in strs]
+    return out
+
+
+def plural_index(code, n):
+    if code == "ru":
+        m10, m100 = n % 10, n % 100
+        return 0 if m10 == 1 and m100 != 11 else 1 if 2 <= m10 <= 4 and not 12 <= m100 <= 14 else 2
+    return 0 if n == 1 else 1
+
+
+DEMO = {
+    # Sample user content and the city name per language.
+    "en": {"city": "Tashkent", "tasks": ["Ship v0.1.0 release", "Review pull requests", "Write the plugin docs", "Call the design team"]},
+    "uz": {"city": "Toshkent", "tasks": ["v0.1.0 relizini chiqarish", "Pull requestʼlarni koʻrib chiqish", "Plaginlar qoʻllanmasini yozish", "Jamoa bilan qoʻngʻiroq"]},
+    "ru": {"city": "Ташкент", "tasks": ["Выпустить релиз v0.1.0", "Проверить pull request", "Написать документацию", "Созвон с командой"]},
+}
+
+
+def demo_dock(t, code):
+    # The demo shows the app's real interface in this page's language,
+    # translated with the app's own catalogs (locales/).
+    po = load_po(code)
+    def tr(en):
+        return po.get(en, [en])[0] or en
+    def trn(one, other, n):
+        forms = po.get(one)
+        if forms:
+            return forms[min(plural_index(code, n), len(forms) - 1)].replace("{}", str(n))
+        return (one if n == 1 else other).replace("{}", str(n))
+    def fill(tpl, *args):
+        out = tr(tpl)
+        for a in args:
+            out = out.replace("{}", str(a), 1)
+        return out
+    gb = tr("GB")
+    d = DEMO[code]
+    cond = tr("Overcast")
+    tasks = "".join(f'<li{" class=\"done\"" if i == 0 else ""}>{e(x)}</li>' for i, x in enumerate(d["tasks"]))
     return f"""<div class="stage" aria-label="{e(t["hero_alt"])}" role="img">
         <div class="scaler">
           <div class="dock" aria-hidden="true">
-            <div class="row"><span class="orb"></span>{chip("clock", "15:15", " data-time")}{chip("cloud", "11° Overcast")}{chip("cpu", "2%", " data-cpu-chip")}{chip("ram", "3%")}{chip("todo", "3 to do")}</div>
-            <div class="head"><span class="t"><span class="orb"></span>NovaBar</span><small>Click to pin / unpin</small></div>
+            <div class="row"><span class="orb"></span>{chip("clock", "15:15", " data-time")}{chip("cloud", e("11° " + cond))}{chip("cpu", "2%", " data-cpu-chip")}{chip("ram", "31%")}{chip("todo", e(fill("{} to do", 3)))}</div>
+            <div class="head"><span class="t"><span class="orb"></span>NovaBar</span><small>{e(tr("Click to pin / unpin"))}</small></div>
             <div class="cards">
-              <div class="wc"><h4>Clock</h4><div class="v" data-time>15:15</div><div class="d" data-date>Tuesday, 1 December</div><div class="bar"><i style="width:62%"></i></div></div>
-              <div class="wc"><h4>Tashkent</h4><div class="v">11°C</div><div class="d">Overcast · H 14° L 6°</div></div>
-              <div class="wc"><h4>CPU</h4><div class="v" data-cpu>2%</div><div class="d">8 logical cores</div><svg class="spark" viewBox="0 0 200 46" preserveAspectRatio="none"><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#42d9f4"/></linearGradient></defs><path d="M0 36 L200 36" fill="none" stroke="url(#sg)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="bar"><i style="width:4%"></i></div></div>
-              <div class="wc"><h4>Memory</h4><div class="v">9.8 GB</div><div class="d">of 32 GB · 31%</div><div class="bar"><i style="width:31%"></i></div></div>
-              <div class="wc"><h4>To-do <span style="margin-left:auto;font-weight:400;color:#7d82a3">3 open · 1 done</span></h4><ul class="todo"><li class="done">Ship v0.1.0 release</li><li>Review pull requests</li><li>Write the plugin docs</li><li>Call the design team</li></ul></div>
+              <div class="wc"><h4>{e(tr("Clock"))}</h4><div class="v" data-time>15:15</div><div class="d" data-date></div><div class="bar"><i style="width:62%"></i></div></div>
+              <div class="wc"><h4>{e(d["city"])}</h4><div class="v">11°C</div><div class="d">{e(cond + fill(" · H {}° L {}°", 14, 6))}</div></div>
+              <div class="wc"><h4>CPU</h4><div class="v" data-cpu>2%</div><div class="d">{e(trn("{} logical core", "{} logical cores", 8))}</div><svg class="spark" viewBox="0 0 200 46" preserveAspectRatio="none"><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#42d9f4"/></linearGradient></defs><path d="M0 36 L200 36" fill="none" stroke="url(#sg)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="bar"><i style="width:4%"></i></div></div>
+              <div class="wc"><h4>{e(tr("Memory"))}</h4><div class="v">9.8 {e(gb)}</div><div class="d">{e(fill("of {} · {}", "32 " + gb, "31%"))}</div><div class="bar"><i style="width:31%"></i></div></div>
+              <div class="wc"><h4>{e(tr("To-do"))} <span style="margin-left:auto;font-weight:400;color:#7d82a3">{e(fill("{} open · {} done", 3, 1))}</span></h4><ul class="todo">{tasks}</ul></div>
             </div>
           </div>
         </div>
         <div class="taskbar"></div>
         <span class="hint">{e(t["preview_hint"])}</span>
       </div>"""
+
+
+def demo_dates(code):
+    """Weekday and month names for the live demo clock, from the app catalog."""
+    po = load_po(code)
+    def tr(en):
+        return po.get(en, [en])[0] or en
+    days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    of = [tr("of " + m) if tr("of " + m) != "of " + m else m for m in months]
+    return {"d": [tr(x) for x in days], "m": of, "fmt": tr("{}, {}"), "dm": tr("{} {}")}
 
 
 def page(code, path, locale, t):
@@ -543,7 +603,7 @@ def page(code, path, locale, t):
         tile("s4", f'<div class="bigrow"><div><div class="big">{e(stats[0])}</div><small>{e(t["stats"][0])}</small></div><div><div class="big">{e(stats[1])}</div><small>{e(t["stats"][1])}</small></div></div>', *f[0]),
         tile("s2", '<div class="themes"><div class="mini dark"><span class="orb"></span>15:15 · 2%</div><div class="mini glass"><span class="orb"></span>Acrylic</div><div class="mini light"><span class="orb"></span>15:15 · 2%</div></div>', *f[1]),
         tile("s2", '<div class="screen"><div class="mdock"></div><div class="play"></div></div>', *f[2]),
-        tile("s2", '<div class="na"><h4>GPU temperature</h4><span class="fake">0°C</span><span class="v">n/a</span></div>', *f[3]),
+        tile("s2", '<div class="na"><h4>{e(load_po(code).get("GPU Temperature", ["GPU Temperature"])[0])}</h4><span class="fake">0°C</span><span class="v">n/a</span></div>', *f[3]),
         tile("s2", f'<div class="keys"><div>{KEY}NovaBar:github_token</div><div>{KEY}NovaBar:spotify_oauth</div><div>{KEY}NovaBar:google_client_id</div></div>', *f[4]),
         tile("s3", '<div class="ring"><svg viewBox="0 0 120 120"><defs><linearGradient id="rg"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#42d9f4"/></linearGradient></defs><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54"/></svg><b>25:00</b></div>', *t["pomo"]),
         tile("s3", '<div class="np"><div class="cover"></div><div><b>Midnight Drive</b><small>Spotify</small><div class="eq" style="margin-top:10px;height:34px"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>', *t["media"]),
@@ -620,7 +680,7 @@ def page(code, path, locale, t):
         <a class="btn btn-ghost" href="#features">{e(t["see"])}</a>
       </div>
       <p class="meta">{e(t["meta"])}</p>
-      {demo_dock(t)}
+      {demo_dock(t, code)}
     </div>
     <div class="marquee" aria-label="{e(t["marquee_label"])}">
       {track(all_widgets[:half])}
@@ -744,6 +804,7 @@ def page(code, path, locale, t):
     </nav>
   </div>
 </footer>
+<script>window.NB_DATES={json.dumps(demo_dates(code), ensure_ascii=False)};</script>
 {SCRIPT}
 </body>
 </html>

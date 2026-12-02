@@ -64,13 +64,14 @@ impl Widget for Weather {
             return self.remote.placeholder("Weather", "Fetching forecast…");
         };
         let temp = format!("{:.0}{}", w.temperature, w.unit);
-        let mut detail = w.condition.clone();
+        let condition = novabar_core::i18n::tr_str(&w.condition).to_owned();
+        let mut detail = condition.clone();
         if let (Some(h), Some(l)) = (w.high, w.low) {
-            detail.push_str(&format!(" · H {h:.0}° L {l:.0}°"));
+            detail.push_str(&novabar_core::t!(" · H {}° L {}°", format!("{h:.0}"), format!("{l:.0}")));
         }
         detail.push_str(self.remote.stale_note());
         WidgetView {
-            compact: format!("{:.0}° {}", w.temperature, w.condition),
+            compact: format!("{:.0}° {}", w.temperature, condition),
             title: w.place.split(',').next().unwrap_or(&w.place).to_owned(),
             value: temp,
             detail,
@@ -119,7 +120,11 @@ impl Widget for Weather {
     fn data_request(&self) -> Option<DataRequest> {
         (!self.config.location.is_empty()).then(|| DataRequest {
             provider: "weather",
-            params: serde_json::json!({ "location": self.config.location, "unit": self.config.unit }),
+            params: serde_json::json!({
+                "location": self.config.location,
+                "unit": self.config.unit,
+                "lang": novabar_core::i18n::lang().code(),
+            }),
             interval: Duration::from_secs(15 * 60),
             secret: None,
         })

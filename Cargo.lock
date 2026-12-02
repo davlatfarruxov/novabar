@@ -3175,6 +3175,7 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+ "sys-locale",
  "thiserror 2.0.21",
  "tracing",
 ]
@@ -3298,6 +3299,7 @@ name = "novabar-windows"
 version = "0.1.0"
 dependencies = [
  "novabar-brand",
+ "novabar-core",
  "tracing",
  "windows",
 ]

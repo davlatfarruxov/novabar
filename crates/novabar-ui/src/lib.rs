@@ -5,6 +5,7 @@ slint::include_modules!();
 
 use std::rc::Rc;
 
+use novabar_core::i18n::tr_str;
 use novabar_core::host::{InstanceInfo, LayoutEntry};
 use novabar_core::{
     ConfigFieldKind, Health, Rgba, Theme, WidgetBody, WidgetCategory, WidgetDescriptor,
@@ -80,10 +81,12 @@ fn sync_model<T: Clone + PartialEq + 'static>(
 
 fn apply_view(d: &mut WidgetData, v: &WidgetView) {
     let (line, area) = sparkline_paths(&v.history);
-    d.compact = v.compact.as_str().into();
-    d.title = v.title.as_str().into();
-    d.value = v.value.as_str().into();
-    d.detail = v.detail.as_str().into();
+    // Whole static strings ("Charging", "Not available") are translated here;
+    // widgets translate composed text themselves. User text is never translated.
+    d.compact = tr_str(&v.compact).into();
+    d.title = tr_str(&v.title).into();
+    d.value = tr_str(&v.value).into();
+    d.detail = tr_str(&v.detail).into();
     d.progress = v.progress.unwrap_or(0.0);
     d.has_progress = v.progress.is_some();
     d.health = health_code(v.health);
@@ -111,31 +114,31 @@ fn apply_view(d: &mut WidgetData, v: &WidgetView) {
                         id: i.id,
                         text: i.text.as_str().into(),
                         done: i.done,
-                        secondary: i.secondary.as_str().into(),
+                        secondary: tr_str(&i.secondary).into(),
                     })
                     .collect(),
             );
-            d.placeholder = l.placeholder.as_str().into();
+            d.placeholder = tr_str(&l.placeholder).into();
             d.can_add = l.can_add && !l.readonly;
             d.readonly = l.readonly;
         }
         WidgetBody::Text(t) => {
             d.body = 3;
             d.text = t.text.as_str().into();
-            d.placeholder = t.placeholder.as_str().into();
+            d.placeholder = tr_str(&t.placeholder).into();
         }
         WidgetBody::Controls(c) => {
             d.body = 4;
-            d.headline = c.headline.as_str().into();
-            d.subline = c.subline.as_str().into();
-            d.caption = c.caption.as_str().into();
+            d.headline = tr_str(&c.headline).into();
+            d.subline = tr_str(&c.subline).into();
+            d.caption = tr_str(&c.caption).into();
             d.buttons = model(
                 c.buttons
                     .iter()
                     .map(|b| ControlButtonData {
                         id: b.id.as_str().into(),
                         icon: b.icon.as_str().into(),
-                        label: b.label.as_str().into(),
+                        label: tr_str(&b.label).into(),
                         enabled: b.enabled,
                         primary: b.primary,
                     })
@@ -259,7 +262,7 @@ fn config_fields(info: &InstanceInfo, secret_set: &dyn Fn(&str) -> bool) -> Vec<
         .iter()
         .map(|f| {
             let current = info.config.get(f.key);
-            let mut d = ConfigFieldData { key: f.key.into(), label: f.label.into(), ..Default::default() };
+            let mut d = ConfigFieldData { key: f.key.into(), label: tr_str(f.label).into(), ..Default::default() };
             match &f.kind {
                 ConfigFieldKind::Bool => {
                     d.kind = 0;
@@ -268,7 +271,7 @@ fn config_fields(info: &InstanceInfo, secret_set: &dyn Fn(&str) -> bool) -> Vec<
                 ConfigFieldKind::Choice(options) => {
                     d.kind = 1;
                     let cur = current.and_then(|v| v.as_str()).unwrap_or("");
-                    d.choice_labels = model(options.iter().map(|(_, l)| SharedString::from(*l)).collect());
+                    d.choice_labels = model(options.iter().map(|(_, l)| SharedString::from(tr_str(l))).collect());
                     d.choice_values = model(options.iter().map(|(v, _)| SharedString::from(*v)).collect());
                     d.choice_index = options.iter().position(|(v, _)| *v == cur).unwrap_or(0) as i32;
                 }
@@ -282,18 +285,18 @@ fn config_fields(info: &InstanceInfo, secret_set: &dyn Fn(&str) -> bool) -> Vec<
                 ConfigFieldKind::Text { placeholder, .. } => {
                     d.kind = 3;
                     d.text_value = current.and_then(|v| v.as_str()).unwrap_or("").into();
-                    d.placeholder = (*placeholder).into();
+                    d.placeholder = tr_str(placeholder).into();
                 }
                 ConfigFieldKind::Secret { hint } => {
                     // Only whether a key exists is shown, never its value.
                     d.kind = 4;
                     d.secret_set = secret_set(f.key);
-                    d.hint = (*hint).into();
+                    d.hint = tr_str(hint).into();
                 }
                 ConfigFieldKind::Account { hint } => {
                     d.kind = 5;
                     d.secret_set = secret_set(f.key);
-                    d.hint = (*hint).into();
+                    d.hint = tr_str(hint).into();
                 }
             }
             d
@@ -308,7 +311,7 @@ pub fn set_instances(g: &GalleryWindow, instances: &[InstanceInfo], secret_set: 
         .enumerate()
         .map(|(i, info)| InstanceData {
             instance_id: info.instance_id.as_str().into(),
-            name: info.descriptor.name.into(),
+            name: tr_str(info.descriptor.name).into(),
             icon: info.descriptor.icon.into(),
             size: size_index(info.size),
             visible: info.visible,
@@ -334,12 +337,12 @@ pub fn set_catalog(g: &GalleryWindow, entries: &[CatalogEntry<'_>]) {
         .iter()
         .map(|e| {
             let d = e.descriptor;
-            let fallback = WidgetView { title: d.name.into(), health: Health::Pending, ..Default::default() };
+            let fallback = WidgetView { title: tr_str(d.name).into(), health: Health::Pending, ..Default::default() };
             CatalogItem {
                 kind: d.kind.into(),
-                name: d.name.into(),
-                description: d.description.into(),
-                category_label: d.category.label().into(),
+                name: tr_str(d.name).into(),
+                description: tr_str(d.description).into(),
+                category_label: tr_str(d.category.label()).into(),
                 icon: d.icon.into(),
                 preview: view_data(d, d.default_size, d.kind, e.preview.unwrap_or(&fallback)),
                 in_dock: e.in_dock as i32,
@@ -354,7 +357,7 @@ pub fn set_catalog(g: &GalleryWindow, entries: &[CatalogEntry<'_>]) {
 pub fn set_categories(g: &GalleryWindow, counts: &[(i32, &str, usize)]) {
     let rows = counts
         .iter()
-        .map(|(index, label, count)| CategoryData { index: *index, label: (*label).into(), count: *count as i32 })
+        .map(|(index, label, count)| CategoryData { index: *index, label: tr_str(label).into(), count: *count as i32 })
         .collect();
     if let Some(m) = sync_model(&g.get_categories(), rows, |r: &CategoryData| r.label.clone()) {
         g.set_categories(m);

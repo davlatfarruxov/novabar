@@ -1,0 +1,1398 @@
+# NovaBar interface — Uzbek (Latin).
+# Keys are the English strings; {} are placeholders filled in order.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: uz\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid " · H {}° L {}°"
+msgstr " · Yuqori {}° Past {}°"
+
+msgid " · offline"
+msgstr " · oflayn"
+
+msgid " · rate limited"
+msgstr " · soʻrovlar cheklangan"
+
+msgid "1 {} in {} · ECB {}"
+msgstr "1 {} = {} · ECB {}"
+
+msgid "A plugin is a folder with plugin.json and widget.wasm. Plugins run sandboxed: no files, no network except hosts they list, and capped CPU time and memory. Restart NovaBar after adding or removing one."
+msgstr "Plagin — plugin.json va widget.wasm boʻlgan papka. Plaginlar himoyalangan muhitda ishlaydi: fayllarga kirish yoʻq, tarmoq faqat roʻyxatdagi saytlarga, CPU vaqti va xotira cheklangan. Plagin qoʻshgan yoki oʻchirgandan soʻng NovaBarʼni qayta ishga tushiring."
+
+msgid "A scratchpad that saves as you type. Stored only on this PC."
+msgstr "Yozish bilan saqlanadigan qoralama. Faqat shu kompyuterda saqlanadi."
+
+msgid "A short checklist. Press Enter to add, click to tick off."
+msgstr "Qisqa roʻyxat. Qoʻshish uchun Enter, belgilash uchun bosing."
+
+msgid "A timer that notifies you when it reaches zero. +1 min while it runs."
+msgstr "Nolga yetganda xabar beradigan taymer. Ishlayotganda +1 daqiqa."
+
+msgid "About"
+msgstr "Dastur haqida"
+
+msgid "Add"
+msgstr "Qoʻshish"
+
+msgid "Add a daily goal…"
+msgstr "Kunlik maqsad qoʻshing…"
+
+msgid "Add a minute"
+msgstr "Bir daqiqa qoʻshish"
+
+msgid "Add a task…"
+msgstr "Vazifa qoʻshing…"
+
+msgid "Add another"
+msgstr "Yana qoʻshish"
+
+msgid "Add URLs in Customize"
+msgstr "Sozlamalarda URL qoʻshing"
+
+msgid "Add widgets"
+msgstr "Vidjet qoʻshish"
+
+msgid "Add your key in Customize"
+msgstr "Kalitni sozlamalarda qoʻshing"
+
+msgid "Add your OAuth client in Customize first"
+msgstr "Avval sozlamalarda OAuth mijozini qoʻshing"
+
+msgid "add your {} in Customize first"
+msgstr "avval sozlamalarda {} ni qoʻshing"
+
+msgid "Admin API key"
+msgstr "Admin API kaliti"
+
+msgid "Admin key"
+msgstr "Admin kaliti"
+
+msgid "AI"
+msgstr "AI"
+
+msgid "All"
+msgstr "Hammasi"
+
+msgid "All done"
+msgstr "Hammasi bajarildi"
+
+msgid "All up"
+msgstr "Hammasi ishlayapti"
+
+msgid "Appearance"
+msgstr "Koʻrinish"
+
+msgid "April"
+msgstr "Aprel"
+
+msgid "as of {}"
+msgstr "{} holatiga"
+
+msgid "August"
+msgstr "Avgust"
+
+msgid "Available"
+msgstr "Mavjud"
+
+msgid "avg {} ms"
+msgstr "oʻrtacha {} ms"
+
+msgid "B"
+msgstr "B"
+
+msgid "Battery"
+msgstr "Batareya"
+
+msgid "battery widget takes no options"
+msgstr "batareya vidjetida sozlama yoʻq"
+
+msgid "Behaviour"
+msgstr "Xatti-harakat"
+
+msgid "Bottom"
+msgstr "Pastda"
+
+msgid "Branch, changed files and ahead/behind for a local repository (uses your installed git; read-only)."
+msgstr "Mahalliy repozitoriy tarmogʻi, oʻzgargan fayllar va oldinda/orqada holati (oʻrnatilgan gitʼdan foydalanadi; faqat oʻqish)."
+
+msgid "Break"
+msgstr "Tanaffus"
+
+msgid "Break over"
+msgstr "Tanaffus tugadi"
+
+msgid "Brighter"
+msgstr "Yorqinroq"
+
+msgid "Brightness"
+msgstr "Yorqinlik"
+
+msgid "budget must be 0-1,000,000"
+msgstr "byudjet 0 dan 1 000 000 gacha boʻlishi kerak"
+
+msgid "Built-in display"
+msgstr "Ichki ekran"
+
+msgid "Calendar"
+msgstr "Kalendar"
+
+msgid "Calendar Events"
+msgstr "Kalendar tadbirlari"
+
+msgid "Cancelled"
+msgstr "Bekor qilindi"
+
+msgid "Charge level and power source. Shows n/a on desktops without a battery."
+msgstr "Zaryad darajasi va quvvat manbai. Batareyasiz kompyuterlarda n/a koʻrsatiladi."
+
+msgid "Charging"
+msgstr "Zaryadlanmoqda"
+
+msgid "Check for updates"
+msgstr "Yangilanishlarni tekshirish"
+
+msgid "Check for updates (not available in this build)"
+msgstr "Yangilanishlarni tekshirish (bu yigʻmada mavjud emas)"
+
+msgid "Check for updates (signed, daily; applies after restart)"
+msgstr "Yangilanishlarni tekshirish (imzolangan, har kuni; qayta ishga tushganda qoʻllanadi)"
+
+msgid "Checking notifications…"
+msgstr "Bildirishnomalar tekshirilmoqda…"
+
+msgid "Checking Spotify…"
+msgstr "Spotify tekshirilmoqda…"
+
+msgid "Checking workflow runs…"
+msgstr "Workflowʼlar tekshirilmoqda…"
+
+msgid "Checking your inbox…"
+msgstr "Pochta tekshirilmoqda…"
+
+msgid "Checking…"
+msgstr "Tekshirilmoqda…"
+
+msgid "Checks up to 6 URLs — websites, APIs or http://localhost dev servers — and shows status and response time."
+msgstr "6 tagacha URL — saytlar, API yoki http://localhost serverlarni tekshiradi va holati hamda javob vaqtini koʻrsatadi."
+
+msgid "Choose a repository folder in Customize"
+msgstr "Sozlamalarda repozitoriy papkasini tanlang"
+
+msgid "City"
+msgstr "Shahar"
+
+msgid "Clear"
+msgstr "Ochiq"
+
+msgid "Click to pin / unpin"
+msgstr "Mahkamlash / boʻshatish uchun bosing"
+
+msgid "Clock"
+msgstr "Soat"
+
+msgid "Collapse"
+msgstr "Yigʻish"
+
+msgid "Connect"
+msgstr "Ulash"
+
+msgid "Connect {}"
+msgstr "{} ni ulash"
+
+msgid "Connected"
+msgstr "Ulangan"
+
+msgid "Connected wireless network and signal quality."
+msgstr "Ulangan simsiz tarmoq va signal sifati."
+
+msgid "Connected · {}"
+msgstr "Ulangan · {}"
+
+msgid "Connecting…"
+msgstr "Ulanmoqda…"
+
+msgid "could not open the browser: {}"
+msgstr "brauzerni ochib boʻlmadi: {}"
+
+msgid "Could not remove: {}"
+msgstr "Oʻchirib boʻlmadi: {}"
+
+msgid "could not save the sign-in: {}"
+msgstr "kirishni saqlab boʻlmadi: {}"
+
+msgid "Could not save to {}: {}"
+msgstr "{} ga saqlab boʻlmadi: {}"
+
+msgid "Countdown"
+msgstr "Taymer"
+
+msgid "CPU temp"
+msgstr "CPU harorati"
+
+msgid "CPU Temperature"
+msgstr "CPU harorati"
+
+msgid "CPU Usage"
+msgstr "CPU yuklanishi"
+
+msgid "Create theme from current"
+msgstr "Joriy mavzudan yaratish"
+
+msgid "Currency"
+msgstr "Valyuta"
+
+msgid "Current conditions and today's high/low for a city. Weather data by Open-Meteo.com (CC BY 4.0)."
+msgstr "Shahar uchun hozirgi ob-havo va bugungi eng yuqori/past harorat. Maʼlumotlar: Open-Meteo.com (CC BY 4.0)."
+
+msgid "Custom themes"
+msgstr "Shaxsiy mavzular"
+
+msgid "Customize widgets"
+msgstr "Vidjetlarni sozlash"
+
+msgid "Customize widgets…"
+msgstr "Vidjetlarni sozlash…"
+
+msgid "Daily Goals"
+msgstr "Kunlik maqsadlar"
+
+msgid "Daily goals"
+msgstr "Kunlik maqsadlar"
+
+msgid "daily goals take no options"
+msgstr "kunlik maqsadlarda sozlama yoʻq"
+
+msgid "Dark"
+msgstr "Qorongʻi"
+
+msgid "Data: {}"
+msgstr "Maʼlumotlar: {}"
+
+msgid "days must be 1-14 and events 1-10"
+msgstr "kunlar 1–14, tadbirlar 1–10 boʻlishi kerak"
+
+msgid "December"
+msgstr "Dekabr"
+
+msgid "Decrease"
+msgstr "Kamaytirish"
+
+msgid "Default output"
+msgstr "Standart chiqish"
+
+msgid "Deployment"
+msgstr "Deploy"
+
+msgid "Deployment Status"
+msgstr "Deploy holati"
+
+msgid "Deploys"
+msgstr "Deploylar"
+
+msgid "detached HEAD"
+msgstr "detached HEAD"
+
+msgid "Developer"
+msgstr "Dasturchi"
+
+msgid "Dimmer"
+msgstr "Xiraroq"
+
+msgid "Disconnect"
+msgstr "Uzish"
+
+msgid "Disk"
+msgstr "Disk"
+
+msgid "Disk Usage"
+msgstr "Disk"
+
+msgid "Disk {}"
+msgstr "Disk {}"
+
+msgid "Distance from screen edge (px)"
+msgstr "Ekran chetidan masofa (px)"
+
+msgid "Dock at bottom"
+msgstr "Panel pastda"
+
+msgid "Dock at top"
+msgstr "Panel yuqorida"
+
+msgid "Done"
+msgstr "Bajarildi"
+
+msgid "Drag cards in the dock to reorder, or use the arrows here."
+msgstr "Tartibni oʻzgartirish uchun paneldagi kartalarni suring yoki bu yerdagi strelkalardan foydalaning."
+
+msgid "Drizzle"
+msgstr "Mayda yomgʻir"
+
+msgid "durations must be 1-180 min, rounds 1-12"
+msgstr "davomiylik 1–180 daqiqa, raundlar 1–12 boʻlishi kerak"
+
+msgid "Empty"
+msgstr "Boʻsh"
+
+msgid "Events"
+msgstr "Tadbirlar"
+
+msgid "Excellent"
+msgstr "Aʼlo"
+
+msgid "Exchange rate between two currencies. European Central Bank reference rates (updated each working day) via Frankfurter."
+msgstr "Ikki valyuta orasidagi kurs. Yevropa Markaziy banki maʼlumotnoma kurslari (har ish kuni yangilanadi), Frankfurter orqali."
+
+msgid "Expand"
+msgstr "Ochish"
+
+msgid "Expand / collapse"
+msgstr "Ochish / yigʻish"
+
+msgid "Expand when the pointer rests on the dock"
+msgstr "Kursor panel ustida turganda ochish"
+
+msgid "External monitor"
+msgstr "Tashqi monitor"
+
+msgid "Failed"
+msgstr "Muvaffaqiyatsiz"
+
+msgid "Fair"
+msgstr "Oʻrtacha"
+
+msgid "February"
+msgstr "Fevral"
+
+msgid "Fetching forecast…"
+msgstr "Prognoz yuklanmoqda…"
+
+msgid "Fetching rate…"
+msgstr "Kurs yuklanmoqda…"
+
+msgid "Finish or close the other sign-in in your browser."
+msgstr "Brauzerdagi boshqa kirishni yakunlang yoki yoping."
+
+msgid "Focus"
+msgstr "Diqqat"
+
+msgid "Focus session done"
+msgstr "Diqqat sessiyasi tugadi"
+
+msgid "Focus sessions with short and long breaks, and a notification at each change."
+msgstr "Qisqa va uzun tanaffusli diqqat sessiyalari, har oʻzgarishda bildirishnoma."
+
+msgid "Focus · {} of {}"
+msgstr "Diqqat · {}/{}"
+
+msgid "Fog"
+msgstr "Tuman"
+
+msgid "Fr"
+msgstr "Ju"
+
+msgid "Free"
+msgstr "Boʻsh"
+
+msgid "Free space on the system drive and live read/write activity."
+msgstr "Tizim diskidagi boʻsh joy va jonli oʻqish/yozish faolligi."
+
+msgid "Freezing drizzle"
+msgstr "Muzlaydigan mayda yomgʻir"
+
+msgid "Freezing rain"
+msgstr "Muzlaydigan yomgʻir"
+
+msgid "Fri"
+msgstr "Jum"
+
+msgid "Friday"
+msgstr "Juma"
+
+msgid "Fullscreen hiding, sign-in launch and updates are Windows features."
+msgstr "Toʻliq ekranda yashirish, kirishda ishga tushish va yangilanishlar — Windows imkoniyatlari."
+
+msgid "GB"
+msgstr "GB"
+
+msgid "Git Repository"
+msgstr "Git repozitoriy"
+
+msgid "GitHub Activity"
+msgstr "GitHub faolligi"
+
+msgid "GitHub token"
+msgstr "GitHub tokeni"
+
+msgid "GitHub widget has no options besides its token"
+msgstr "GitHub vidjetida tokendan boshqa sozlama yoʻq"
+
+msgid "Glass"
+msgstr "Shisha"
+
+msgid "Goals"
+msgstr "Maqsadlar"
+
+msgid "Good"
+msgstr "Yaxshi"
+
+msgid "Google OAuth client ID"
+msgstr "Google OAuth client ID"
+
+msgid "Google OAuth client secret"
+msgstr "Google OAuth client secret"
+
+msgid "GPU temp"
+msgstr "GPU harorati"
+
+msgid "GPU Temperature"
+msgstr "GPU harorati"
+
+msgid "GPU Usage"
+msgstr "GPU yuklanishi"
+
+msgid "Graphics core temperature (NVIDIA via NVML; AMD on Linux)."
+msgstr "Grafik yadro harorati (NVIDIA — NVML orqali; AMD — Linuxʼda)."
+
+msgid "Graphics load (busiest engine) and video memory in use."
+msgstr "Grafik yuklanish (eng band dvigatel) va ishlatilayotgan video xotira."
+
+msgid "Hidden"
+msgstr "Yashirin"
+
+msgid "Hide dock"
+msgstr "Panelni yashirish"
+
+msgid "Hide from dock"
+msgstr "Paneldan yashirish"
+
+msgid "Hide while a fullscreen app is focused"
+msgstr "Toʻliq ekranli dastur ochiq boʻlsa yashirish"
+
+msgid "How the dock looks and behaves."
+msgstr "Panel qanday koʻrinishi va ishlashi."
+
+msgid "Idle"
+msgstr "Boʻsh"
+
+msgid "in dock"
+msgstr "panelda"
+
+msgid "in dock ×{}"
+msgstr "panelda ×{}"
+
+msgid "in progress"
+msgstr "davom etmoqda"
+
+msgid "In your dock"
+msgstr "Paneldagilar"
+
+msgid "Inbox zero"
+msgstr "Pochta boʻsh"
+
+msgid "Increase"
+msgstr "Oshirish"
+
+msgid "Install update and restart"
+msgstr "Yangilanishni oʻrnatib, qayta ishga tushirish"
+
+msgid "Insufficient balance"
+msgstr "Balans yetarli emas"
+
+msgid "Internet"
+msgstr "Internet"
+
+msgid "interval must be 15-3600 seconds"
+msgstr "interval 15–3600 soniya boʻlishi kerak"
+
+msgid "invalid branch name"
+msgstr "tarmoq nomi notoʻgʻri"
+
+msgid "invalid folder path"
+msgstr "papka yoʻli notoʻgʻri"
+
+msgid "January"
+msgstr "Yanvar"
+
+msgid "July"
+msgstr "Iyul"
+
+msgid "June"
+msgstr "Iyun"
+
+msgid "just now"
+msgstr "hozirgina"
+
+msgid "KB"
+msgstr "KB"
+
+msgid "Key rejected — check it in Customize"
+msgstr "Kalit rad etildi — sozlamalarda tekshiring"
+
+msgid "Key?"
+msgstr "Kalit?"
+
+msgid "Keyboard shortcuts"
+msgstr "Tezkor tugmalar"
+
+msgid "Language"
+msgstr "Til"
+
+msgid "Latest GitHub Actions run for a repository and branch. Public repos work without a token."
+msgstr "Repozitoriy va tarmoq uchun oxirgi GitHub Actions ishga tushishi. Ochiq repozitoriylar token talab qilmaydi."
+
+msgid "Launch at sign-in"
+msgstr "Kirishda ishga tushirish"
+
+msgid "Light"
+msgstr "Yorugʻ"
+
+msgid "List is full"
+msgstr "Roʻyxat toʻla"
+
+msgid "Live download and upload throughput across all adapters."
+msgstr "Barcha adapterlar boʻyicha jonli yuklab olish va yuborish tezligi."
+
+msgid "Loading balance…"
+msgstr "Balans yuklanmoqda…"
+
+msgid "Loading usage…"
+msgstr "Sarf yuklanmoqda…"
+
+msgid "Loading your calendar…"
+msgstr "Kalendar yuklanmoqda…"
+
+msgid "Local time and date, with progress through the day."
+msgstr "Mahalliy vaqt va sana, kun qancha oʻtgani bilan."
+
+msgid "location is too long"
+msgstr "manzil juda uzun"
+
+msgid "Long break"
+msgstr "Uzun tanaffus"
+
+msgid "March"
+msgstr "Mart"
+
+msgid "Material"
+msgstr "Material"
+
+msgid "Material: NovaBar glass"
+msgstr "Material: NovaBar shishasi"
+
+msgid "Material: Windows acrylic"
+msgstr "Material: Windows Acrylic"
+
+msgid "Material: Windows mica"
+msgstr "Material: Windows Mica"
+
+msgid "May"
+msgstr "May"
+
+msgid "MB"
+msgstr "MB"
+
+msgid "Measuring…"
+msgstr "Oʻlchanmoqda…"
+
+msgid "Media"
+msgstr "Media"
+
+msgid "Media controls need Windows 10 or later"
+msgstr "Media boshqaruvi uchun Windows 10 yoki yangisi kerak"
+
+msgid "Memory"
+msgstr "Xotira"
+
+msgid "minutes must be 1-600"
+msgstr "daqiqalar 1–600 boʻlishi kerak"
+
+msgid "Mo"
+msgstr "Du"
+
+msgid "Mon"
+msgstr "Dush"
+
+msgid "Monday"
+msgstr "Dushanba"
+
+msgid "Month at a glance with today highlighted. Click the title to jump back to today."
+msgstr "Bir oy bir qarashda, bugungi kun belgilangan. Bugunga qaytish uchun sarlavhani bosing."
+
+msgid "Month-to-date Claude API cost and tokens for your organization (Usage & Cost Analytics API). Needs an Admin API key; data can lag up to a few hours."
+msgstr "Tashkilotingizning oy boshidan beri Claude API xarajati va tokenlari (Usage & Cost Analytics API). Admin API kaliti kerak; maʼlumotlar bir necha soat kechikishi mumkin."
+
+msgid "Month-to-date OpenAI API cost for your organization (Costs API). Needs an Admin key."
+msgstr "Tashkilotingizning oy boshidan beri OpenAI API xarajati (Costs API). Admin kaliti kerak."
+
+msgid "Mostly clear"
+msgstr "Asosan ochiq"
+
+msgid "Move left"
+msgstr "Chapga surish"
+
+msgid "Move right"
+msgstr "Oʻngga surish"
+
+msgid "Move to next display"
+msgstr "Keyingi ekranga koʻchirish"
+
+msgid "Mute"
+msgstr "Ovozni oʻchirish"
+
+msgid "Muted"
+msgstr "Ovoz oʻchiq"
+
+msgid "Needs action"
+msgstr "Harakat kerak"
+
+msgid "Network"
+msgstr "Tarmoq"
+
+msgid "Network Speed"
+msgstr "Internet tezligi"
+
+msgid "network widget takes no options"
+msgstr "tarmoq vidjetida sozlama yoʻq"
+
+msgid "Next"
+msgstr "Keyingi"
+
+msgid "next in {} h {} min"
+msgstr "keyingisi {} soat {} daqiqadan keyin"
+
+msgid "next in {} min"
+msgstr "keyingisi {} daqiqadan keyin"
+
+msgid "Next month"
+msgstr "Keyingi oy"
+
+msgid "No adapters reported"
+msgstr "Adapterlar topilmadi"
+
+msgid "No audio device found"
+msgstr "Audio qurilma topilmadi"
+
+msgid "No balance reported"
+msgstr "Balans maʼlumoti yoʻq"
+
+msgid "No battery in this PC"
+msgstr "Bu kompyuterda batareya yoʻq"
+
+msgid "No disk information"
+msgstr "Disk maʼlumoti yoʻq"
+
+msgid "No events in the next {} days"
+msgstr "Keyingi {} kunda tadbir yoʻq"
+
+msgid "No GPU counters"
+msgstr "GPU hisoblagichlari yoʻq"
+
+msgid "No GPU sensor"
+msgstr "GPU sensori yoʻq"
+
+msgid "no options besides the API key"
+msgstr "API kalitidan boshqa sozlama yoʻq"
+
+msgid "No other settings"
+msgstr "Boshqa sozlamalar yoʻq"
+
+msgid "no reviews requested"
+msgstr "koʻrib chiqish soʻralmagan"
+
+msgid "No sensor access"
+msgstr "Sensorga kirish yoʻq"
+
+msgid "No telemetry. Integrations contact only the services you add."
+msgstr "Telemetriya yoʻq. Integratsiyalar faqat siz qoʻshgan xizmatlarga murojaat qiladi."
+
+msgid "No Wi-Fi adapter"
+msgstr "Wi-Fi adapter yoʻq"
+
+msgid "No widgets match “{}”."
+msgstr "“{}” boʻyicha vidjet topilmadi."
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Not available"
+msgstr "Mavjud emas"
+
+msgid "Not connected"
+msgstr "Ulanmagan"
+
+msgid "Not exposed on this device"
+msgstr "Bu qurilmada mavjud emas"
+
+msgid "Not saved: {}"
+msgstr "Saqlanmadi: {}"
+
+msgid "Not set"
+msgstr "Oʻrnatilmagan"
+
+msgid "Note"
+msgstr "Eslatma"
+
+msgid "Notes"
+msgstr "Eslatmalar"
+
+msgid "notes widget takes no options"
+msgstr "eslatmalar vidjetida sozlama yoʻq"
+
+msgid "nothing else today"
+msgstr "bugun boshqa hech narsa yoʻq"
+
+msgid "Nothing playing"
+msgstr "Hech narsa ijro etilmayapti"
+
+msgid "Nothing yet"
+msgstr "Hozircha boʻsh"
+
+msgid "NovaBar no longer has access to this account."
+msgstr "NovaBar endi bu hisobga kira olmaydi."
+
+msgid "NovaBar · Customize"
+msgstr "NovaBar · Sozlash"
+
+msgid "November"
+msgstr "Noyabr"
+
+msgid "Now"
+msgstr "Hozir"
+
+msgid "Now Playing"
+msgstr "Hozir ijroda"
+
+msgid "Now playing"
+msgstr "Hozir ijroda"
+
+msgid "Now playing on any of your Spotify devices, with play/pause and skip (control needs Spotify Premium)."
+msgstr "Istalgan Spotify qurilmangizda nima ijro etilayotgani, ijro/pauza va oʻtkazish bilan (boshqaruv uchun Spotify Premium kerak)."
+
+msgid "now playing takes no options"
+msgstr "media vidjetida sozlama yoʻq"
+
+msgid "Now · {}"
+msgstr "Hozir · {}"
+
+msgid "October"
+msgstr "Oktabr"
+
+msgid "of April"
+msgstr "aprel"
+
+msgid "of August"
+msgstr "avgust"
+
+msgid "of December"
+msgstr "dekabr"
+
+msgid "of February"
+msgstr "fevral"
+
+msgid "of January"
+msgstr "yanvar"
+
+msgid "of July"
+msgstr "iyul"
+
+msgid "of June"
+msgstr "iyun"
+
+msgid "of March"
+msgstr "mart"
+
+msgid "of May"
+msgstr "may"
+
+msgid "of November"
+msgstr "noyabr"
+
+msgid "of October"
+msgstr "oktabr"
+
+msgid "of September"
+msgstr "sentabr"
+
+msgid "of {}"
+msgstr "jami {}"
+
+msgid "of {} · {}"
+msgstr "jami {} · {}"
+
+msgid "Offline"
+msgstr "Oflayn"
+
+msgid "Offline: {}"
+msgstr "Oflayn: {}"
+
+msgid "On battery"
+msgstr "Batareyada"
+
+msgid "On {}"
+msgstr "{} da"
+
+msgid "Open plugins folder"
+msgstr "Plaginlar papkasini ochish"
+
+msgid "Open themes folder"
+msgstr "Mavzular papkasini ochish"
+
+msgid "Overcast"
+msgstr "Bulutli"
+
+msgid "Partly cloudy"
+msgstr "Qisman bulutli"
+
+msgid "Passed"
+msgstr "Muvaffaqiyatli"
+
+msgid "Paste a new key to replace"
+msgstr "Almashtirish uchun yangi kalitni kiriting"
+
+msgid "Pause"
+msgstr "Pauza"
+
+msgid "Paused"
+msgstr "Pauzada"
+
+msgid "Paused · {}"
+msgstr "Pauzada · {}"
+
+msgid "Physical memory in use versus installed."
+msgstr "Ishlatilayotgan va oʻrnatilgan operativ xotira."
+
+msgid "Pick widgets for your dock. Previews show live data."
+msgstr "Panelingiz uchun vidjet tanlang. Koʻrinishlarda jonli maʼlumotlar."
+
+msgid "Play"
+msgstr "Ijro"
+
+msgid "Playing"
+msgstr "Ijro etilmoqda"
+
+msgid "Playing in {}"
+msgstr "{} da ijro etilmoqda"
+
+msgid "Plugged in"
+msgstr "Tarmoqqa ulangan"
+
+msgid "Plugins"
+msgstr "Plaginlar"
+
+msgid "port {} is in use — close the other sign-in or app using it"
+msgstr "{} porti band — boshqa kirishni yoki uni ishlatayotgan dasturni yoping"
+
+msgid "Position"
+msgstr "Joylashuv"
+
+msgid "Previous"
+msgstr "Oldingi"
+
+msgid "Previous month"
+msgstr "Oldingi oy"
+
+msgid "Processor package temperature, where the firmware exposes it."
+msgstr "Protsessor harorati (agar proshivka koʻrsatsa)."
+
+msgid "Productivity"
+msgstr "Samaradorlik"
+
+msgid "Queued"
+msgstr "Navbatda"
+
+msgid "Quit NovaBar"
+msgstr "NovaBarʼdan chiqish"
+
+msgid "Rain"
+msgstr "Yomgʻir"
+
+msgid "RAM Usage"
+msgstr "RAM"
+
+msgid "Rate limited — retrying later"
+msgstr "Soʻrovlar cheklangan — keyinroq qayta urinadi"
+
+msgid "Read-only (no permission to change)"
+msgstr "Faqat oʻqish (oʻzgartirishga ruxsat yoʻq)"
+
+msgid "Reading repository…"
+msgstr "Repozitoriy oʻqilmoqda…"
+
+msgid "Ready"
+msgstr "Tayyor"
+
+msgid "Reconnect to continue"
+msgstr "Davom etish uchun qayta ulaning"
+
+msgid "Remaining DeepSeek API balance. Needs an API key."
+msgstr "DeepSeek API qolgan balansi. API kaliti kerak."
+
+msgid "Remove"
+msgstr "Oʻchirish"
+
+msgid "Remove from dock"
+msgstr "Paneldan olib tashlash"
+
+msgid "Remove task"
+msgstr "Vazifani oʻchirish"
+
+msgid "Repository folder"
+msgstr "Repozitoriy papkasi"
+
+msgid "repository must look like owner/name"
+msgstr "repozitoriy owner/name koʻrinishida boʻlishi kerak"
+
+msgid "Reset"
+msgstr "Qayta boshlash"
+
+msgid "Running"
+msgstr "Ishlamoqda"
+
+msgid "Running warm"
+msgstr "Iliq"
+
+msgid "Sa"
+msgstr "Sh"
+
+msgid "Sat"
+msgstr "Shan"
+
+msgid "Saturday"
+msgstr "Shanba"
+
+msgid "Save"
+msgstr "Saqlash"
+
+msgid "Saved in {}"
+msgstr "{} da saqlangan"
+
+msgid "Saved in {}."
+msgstr "{} da saqlandi."
+
+msgid "Screen brightness for the built-in display, or an external monitor that supports DDC/CI."
+msgstr "Ichki ekran yoki DDC/CI qoʻllab-quvvatlaydigan tashqi monitor yorqinligi."
+
+msgid "Scroll left"
+msgstr "Chapga aylantirish"
+
+msgid "Scroll right"
+msgstr "Oʻngga aylantirish"
+
+msgid "Search widgets"
+msgstr "Vidjet qidirish"
+
+msgid "September"
+msgstr "Sentabr"
+
+msgid "Set a city in Customize"
+msgstr "Sozlamalarda shaharni belgilang"
+
+msgid "Set a repository in Customize"
+msgstr "Sozlamalarda repozitoriyni belgilang"
+
+msgid "Set up"
+msgstr "Sozlash"
+
+msgid "Settings"
+msgstr "Sozlamalar"
+
+msgid "Short break"
+msgstr "Qisqa tanaffus"
+
+msgid "Show / hide the dock"
+msgstr "Panelni koʻrsatish / yashirish"
+
+msgid "Show dock"
+msgstr "Panelni koʻrsatish"
+
+msgid "Show in dock"
+msgstr "Panelda koʻrsatish"
+
+msgid "Showers"
+msgstr "Jala"
+
+msgid "Sign in with {} in your browser"
+msgstr "{} hisobiga brauzer orqali kiring"
+
+msgid "Sign-in already in progress"
+msgstr "Kirish allaqachon davom etmoqda"
+
+msgid "Sign-in expired"
+msgstr "Kirish muddati tugagan"
+
+msgid "sign-in timed out"
+msgstr "kirish vaqti tugadi"
+
+msgid "sign-in was cancelled"
+msgstr "kirish bekor qilindi"
+
+msgid "Signal {}% · {}"
+msgstr "Signal {}% · {}"
+
+msgid "Size"
+msgstr "Oʻlcham"
+
+msgid "Skip"
+msgstr "Oʻtkazish"
+
+msgid "Skipped"
+msgstr "Oʻtkazib yuborildi"
+
+msgid "Snow"
+msgstr "Qor"
+
+msgid "Snow grains"
+msgstr "Qor donalari"
+
+msgid "Snow showers"
+msgstr "Qor jalasi"
+
+msgid "Spotify client ID"
+msgstr "Spotify client ID"
+
+msgid "Spotify has no options besides its account"
+msgstr "Spotify vidjetida hisobdan boshqa sozlama yoʻq"
+
+msgid "Start"
+msgstr "Boshlash"
+
+msgid "Start music or a video in any app"
+msgstr "Istalgan dasturda musiqa yoki video qoʻying"
+
+msgid "Start Spotify on any device"
+msgstr "Istalgan qurilmada Spotifyʼni ishga tushiring"
+
+msgid "Start, pause and reset. Keeps running while NovaBar is closed."
+msgstr "Boshlash, pauza va qayta boshlash. NovaBar yopiq boʻlsa ham ishlayveradi."
+
+msgid "step must be 1-25%"
+msgstr "qadam 1–25% boʻlishi kerak"
+
+msgid "step must be 1-50%"
+msgstr "qadam 1–50% boʻlishi kerak"
+
+msgid "Stopwatch"
+msgstr "Sekundomer"
+
+msgid "Su"
+msgstr "Ya"
+
+msgid "Sun"
+msgstr "Yak"
+
+msgid "Sunday"
+msgstr "Yakshanba"
+
+msgid "System"
+msgstr "Tizim"
+
+msgid "System volume and mute for the default speakers or headphones."
+msgstr "Standart karnay yoki quloqchin uchun ovoz balandligi va oʻchirish."
+
+msgid "Take a {}-minute break."
+msgstr "{} daqiqa dam oling."
+
+msgid "TB"
+msgstr "TB"
+
+msgid "Th"
+msgstr "Pa"
+
+msgid "Theme"
+msgstr "Mavzu"
+
+msgid "Theme: dark"
+msgstr "Mavzu: qorongʻi"
+
+msgid "Theme: follow Windows"
+msgstr "Mavzu: Windowsʼga moslashish"
+
+msgid "Theme: light"
+msgstr "Mavzu: yorugʻ"
+
+msgid "Themes are JSON files in your themes folder (colors as #RRGGBBAA). Create one from the current theme, edit it, then pick it above."
+msgstr "Mavzular — mavzular papkasidagi JSON fayllar (ranglar #RRGGBBAA koʻrinishida). Joriy mavzudan yarating, tahrirlang va yuqorida tanlang."
+
+msgid "This display does not expose brightness control"
+msgstr "Bu ekran yorqinlikni boshqarishga ruxsat bermaydi"
+
+msgid "This month"
+msgstr "Shu oy"
+
+msgid "thresholds must satisfy 0 <= warn <= critical <= 100"
+msgstr "chegaralar 0 <= ogohlantirish <= kritik <= 100 boʻlishi kerak"
+
+msgid "thresholds must satisfy 30 <= warn <= critical <= 120 °C"
+msgstr "chegaralar 30 <= ogohlantirish <= kritik <= 120 °C boʻlishi kerak"
+
+msgid "Thu"
+msgstr "Pay"
+
+msgid "Thunderstorm"
+msgstr "Momaqaldiroq"
+
+msgid "Thunderstorm, hail"
+msgstr "Momaqaldiroq, doʻl"
+
+msgid "Thursday"
+msgstr "Payshanba"
+
+msgid "Time is up."
+msgstr "Vaqt tugadi."
+
+msgid "Tmrw"
+msgstr "Ertaga"
+
+msgid "To-do"
+msgstr "Vazifalar"
+
+msgid "Today"
+msgstr "Bugun"
+
+msgid "Top"
+msgstr "Yuqorida"
+
+msgid "Total processor utilisation with a short history."
+msgstr "Protsessorning umumiy yuklanishi va qisqa tarixi."
+
+msgid "Tu"
+msgstr "Se"
+
+msgid "Tue"
+msgstr "Sesh"
+
+msgid "Tuesday"
+msgstr "Seshanba"
+
+msgid "Type a note…"
+msgstr "Eslatma yozing…"
+
+msgid "Unexpected reply: {}"
+msgstr "Kutilmagan javob: {}"
+
+msgid "Unit"
+msgstr "Birlik"
+
+msgid "unit must be celsius or fahrenheit"
+msgstr "birlik celsius yoki fahrenheit boʻlishi kerak"
+
+msgid "Unknown"
+msgstr "Nomaʼlum"
+
+msgid "Unknown credential"
+msgstr "Nomaʼlum kalit"
+
+msgid "Unknown title"
+msgstr "Nomaʼlum nom"
+
+msgid "Unmute"
+msgstr "Ovozni yoqish"
+
+msgid "Unread inbox count and the latest unread senders and subjects. Signs in with Google (read-only, no message bodies)."
+msgstr "Oʻqilmagan xatlar soni hamda oxirgi joʻnatuvchilar va mavzular. Google orqali kiriladi (faqat oʻqish, xat matnisiz)."
+
+msgid "Unread notifications and pull requests waiting for your review. Needs a GitHub token (stored in Windows Credential Manager)."
+msgstr "Oʻqilmagan bildirishnomalar va sizning koʻrib chiqishingizni kutayotgan pull requestʼlar. GitHub tokeni kerak (Windows Credential Managerʼda saqlanadi)."
+
+msgid "unread · {}"
+msgstr "oʻqilmagan · {}"
+
+msgid "Up to 10 goals"
+msgstr "10 tagacha maqsad"
+
+msgid "Up to 10 goals that reset each morning, with a streak for days you finish them all."
+msgstr "Har tongda yangilanadigan 10 tagacha maqsad va hammasi bajarilgan kunlar ketma-ketligi."
+
+msgid "Uptime"
+msgstr "Ishlash holati"
+
+msgid "Uptime Monitor"
+msgstr "Sayt ishlashini kuzatish"
+
+msgid "URLs (comma-separated)"
+msgstr "URL manzillar (vergul bilan)"
+
+msgid "use 3-letter currency codes such as USD"
+msgstr "USD kabi 3 harfli valyuta kodlarini ishlating"
+
+msgid "Use Ctrl, Alt or Win with a letter, digit, F-key or Space, e.g. Ctrl+Alt+N. Press Enter to apply."
+msgstr "Ctrl, Alt yoki Win tugmasini harf, raqam, F-tugma yoki Space bilan birga ishlating, masalan Ctrl+Alt+N. Qoʻllash uchun Enter bosing."
+
+msgid "Very hot"
+msgstr "Juda issiq"
+
+msgid "Volume"
+msgstr "Ovoz"
+
+msgid "Volume down"
+msgstr "Ovozni pasaytirish"
+
+msgid "Volume up"
+msgstr "Ovozni oshirish"
+
+msgid "We"
+msgstr "Ch"
+
+msgid "Weak"
+msgstr "Kuchsiz"
+
+msgid "Weather"
+msgstr "Ob-havo"
+
+msgid "Wed"
+msgstr "Chor"
+
+msgid "Wednesday"
+msgstr "Chorshanba"
+
+msgid "Week starts on"
+msgstr "Hafta boshlanadi"
+
+msgid "What's playing in any app that reports to Windows' media controls, with play/pause and skip."
+msgstr "Windows media boshqaruviga maʼlumot beradigan istalgan dasturda nima ijro etilayotgani, ijro/pauza va oʻtkazish bilan."
+
+msgid "Wi-Fi is on but not connected"
+msgstr "Wi-Fi yoqilgan, lekin ulanmagan"
+
+msgid "Wi-Fi widget takes no options"
+msgstr "Wi-Fi vidjetida sozlama yoʻq"
+
+msgid "Widget gallery"
+msgstr "Vidjetlar galereyasi"
+
+msgid "Widgets"
+msgstr "Vidjetlar"
+
+msgid "Windows only (not available in this preview)"
+msgstr "Faqat Windowsʼda (bu versiyada mavjud emas)"
+
+msgid "Your dock is empty. Add a widget from the gallery."
+msgstr "Panelingiz boʻsh. Galereyadan vidjet qoʻshing."
+
+msgid "Your next meetings and events from Google Calendar (read-only)."
+msgstr "Google Kalendardagi navbatdagi uchrashuv va tadbirlaringiz (faqat oʻqish)."
+
+msgid "{} changed"
+msgstr "{} ta oʻzgargan"
+
+msgid "{} connected"
+msgstr "{} ulandi"
+
+msgid "{} disconnected"
+msgstr "{} uzildi"
+
+msgid "{} down"
+msgstr "{} tasi ishlamayapti"
+
+msgid "{} finished"
+msgstr "{} tugadi"
+
+msgid "{} free"
+msgstr "{} boʻsh"
+
+msgid "{} is already used by another app — pick a different shortcut"
+msgstr "{} boshqa dastur tomonidan band — boshqa tugma tanlang"
+
+msgid "{} is already used for the other shortcut"
+msgstr "{} boshqa tezkor tugma uchun ishlatilgan"
+
+msgid "{} of {}"
+msgstr "{} / {}"
+
+msgid "{} open · {} done"
+msgstr "{} ochiq · {} bajarildi"
+
+msgid "{} sign-in failed"
+msgstr "{} ga kirib boʻlmadi"
+
+msgid "{} to do"
+msgstr "{} ta vazifa"
+
+msgid "{} tokens"
+msgstr "{} token"
+
+msgid "{} unread"
+msgstr "{} ta oʻqilmagan"
+
+msgid "{}, {}"
+msgstr "{}, {}"
+
+msgid "{}/s"
+msgstr "{}/s"
+
+msgid "{}/{} goals"
+msgstr "{}/{} maqsad"
+
+msgid "{}/{} today"
+msgstr "bugun {}/{}"
+
+msgid "{}/{} up"
+msgstr "{}/{} ishlayapti"
+
+msgid "{}d ago"
+msgstr "{} kun oldin"
+
+msgid "{}h ago"
+msgstr "{} soat oldin"
+
+msgid "{}m ago"
+msgstr "{} daqiqa oldin"
+
+msgid "{} logical core"
+msgid_plural "{} logical cores"
+msgstr[0] "{} ta mantiqiy yadro"
+msgstr[1] "{} ta mantiqiy yadro"
+
+msgid "{} review requested"
+msgid_plural "{} reviews requested"
+msgstr[0] "{} ta koʻrib chiqish soʻralgan"
+msgstr[1] "{} ta koʻrib chiqish soʻralgan"
+
+msgid "{} session today"
+msgid_plural "{} sessions today"
+msgstr[0] "bugun {} ta sessiya"
+msgstr[1] "bugun {} ta sessiya"
+
+msgid "{} word"
+msgid_plural "{} words"
+msgstr[0] "{} ta soʻz"
+msgstr[1] "{} ta soʻz"
+
+msgid "{} conflict"
+msgid_plural "{} conflicts"
+msgstr[0] "{} ta konflikt"
+msgstr[1] "{} ta konflikt"
+
+msgid " · {}-day streak"
+msgid_plural " · {}-day streak"
+msgstr[0] " · {} kunlik seriya"
+msgstr[1] " · {} kunlik seriya"
+
+msgid "Back to focus for {} minute."
+msgid_plural "Back to focus for {} minutes."
+msgstr[0] "{} daqiqa diqqatga qayting."
+msgstr[1] "{} daqiqa diqqatga qayting."
+
+msgid "timed out"
+msgstr "vaqt tugadi"
+
+msgid "can't connect"
+msgstr "ulanib boʻlmadi"
+
+msgid "too many redirects"
+msgstr "yoʻnaltirishlar juda koʻp"
+
+msgid "request failed"
+msgstr "soʻrov bajarilmadi"
+
+msgid "response too large"
+msgstr "javob juda katta"
+
+msgid "server error"
+msgstr "server xatosi"
+
+msgid "down"
+msgstr "ishlamayapti"
